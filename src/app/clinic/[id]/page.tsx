@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, Plane, Car } from "lucide-react";
+import { MapPin, Plane, Car, ChevronDown, Plus, X } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/app/utils/supabase/client";
 import ClinicGallery, { type ClinicGalleryImage } from "@/app/components/clinic/ClinicGallery";
@@ -160,6 +160,7 @@ export default function ClinicPage() {
 
   const [selectedProcedureIds, setSelectedProcedureIds] =
     useState<string[]>([]);
+  const [procedureSelectorOpen, setProcedureSelectorOpen] = useState(false);
 
   /*
    * ============================================================
@@ -692,18 +693,12 @@ export default function ClinicPage() {
    * ============================================================
    */
 
-  const displayedProcedures =
-    selectedProcedures.length === 0
-      ? clinic.procedures
-      : clinic.procedures.filter((procedure) =>
-          selectedProcedures.some(
-            (selected) =>
-              selected.toLowerCase() ===
-              procedure.name.toLowerCase()
-          )
-        );
   const selectedClinicProcedures = clinic.procedures.filter((procedure) =>
     selectedProcedureIds.includes(procedure.id)
+  );
+  const selectedDoctor = clinic.doctors.find((doctor) => doctor.id === booking.doctorId);
+  const proceduresAvailableToAdd = clinic.procedures.filter(
+    (procedure) => !selectedProcedureIds.includes(procedure.id)
   );
   const estimatedRecoveryDays = Math.max(
     0,
@@ -767,7 +762,7 @@ export default function ClinicPage() {
 
           <div className="lg:col-span-2">
 
-            <div className="bg-card rounded-xl border border-border">
+            <div className="bg-card rounded-xl border border-border shadow-md shadow-deep-clay-brown/5">
 
               {/* Tabs */}
 
@@ -833,115 +828,100 @@ export default function ClinicPage() {
                         Procedure Details
                       </h3>
 
-                      <p className="text-sm text-muted-foreground mb-4">
-                        {selectedProcedures.length === 0
-                          ? "Select one or more procedures you are interested in."
-                          : "The procedures matching your search are selected. You can change your selection below."}
+                      <p className="mb-4 text-sm text-muted-foreground">
+                        {selectedClinicProcedures.length === 0
+                          ? "Choose the procedures you want included in your request."
+                          : `${selectedClinicProcedures.length} procedure${selectedClinicProcedures.length === 1 ? "" : "s"} selected for your request.`}
                       </p>
 
-                      <div className="space-y-3">
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-foreground">Selected procedures</span>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setProcedureSelectorOpen((open) => !open)}
+                            disabled={clinic.procedures.length === 0}
+                            aria-expanded={procedureSelectorOpen}
+                            aria-haspopup="true"
+                            aria-controls="clinic-procedure-options"
+                            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Plus size={16} aria-hidden="true" />
+                            Add procedure
+                            <ChevronDown size={15} aria-hidden="true" className={`transition-transform ${procedureSelectorOpen ? "rotate-180" : ""}`} />
+                          </button>
 
-                        {displayedProcedures.length === 0 ? (
-                          <div className="border border-border rounded-xl p-4 text-sm text-muted-foreground">
-                            No matching procedures were found at this
-                            clinic.
-                          </div>
-                        ) : (
-                          displayedProcedures.map((procedure) => {
-
-                            const isSelected =
-                              selectedProcedureIds.includes(
-                                procedure.id
-                              );
-
-                            return (
-                              <button
-                                key={procedure.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedProcedureIds((prev) =>
-                                    prev.includes(procedure.id)
-                                      ? prev.filter(
-                                          (procedureId) =>
-                                            procedureId !==
-                                            procedure.id
-                                        )
-                                      : [
-                                          ...prev,
-                                          procedure.id,
-                                        ]
-                                  );
-                                }}
-                                className={`w-full text-left border-2 rounded-xl p-4 transition-all ${
-                                  isSelected
-                                    ? "border-primary bg-soft-clay"
-                                    : "border-border hover:border-primary/50"
-                                }`}
-                              >
-
-                                <div className="flex items-start justify-between gap-4">
-
-                                  <div>
-
-                                    <h4 className="font-semibold mb-1">
-                                      {procedure.name}
-                                    </h4>
-
-                                    {procedure.description && (
-                                      <p className="text-muted-foreground text-sm mb-3">
-                                        {procedure.description}
-                                      </p>
+                          {procedureSelectorOpen && (
+                            <div
+                              id="clinic-procedure-options"
+                              className="absolute right-0 z-20 mt-2 max-h-72 w-72 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-xl border border-border bg-card p-2 shadow-xl"
+                            >
+                              {proceduresAvailableToAdd.length === 0 ? (
+                                <p className="px-3 py-2 text-sm text-muted-foreground">
+                                  All procedures offered by this clinic are already selected.
+                                </p>
+                              ) : (
+                                proceduresAvailableToAdd.map((procedure) => (
+                                  <button
+                                    key={procedure.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedProcedureIds((current) =>
+                                        current.includes(procedure.id)
+                                          ? current
+                                          : [...current, procedure.id]
+                                      );
+                                      setProcedureSelectorOpen(false);
+                                    }}
+                                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent"
+                                  >
+                                    <span className="font-medium">{procedure.name}</span>
+                                    {procedure.starting_price !== null && (
+                                      <span className="shrink-0 text-xs text-muted-foreground">
+                                        From ${procedure.starting_price.toLocaleString()}
+                                      </span>
                                     )}
-
-                                    <div className="mb-3">
-
-                                      <p className="text-xs text-muted-foreground">
-                                        Estimated recovery
-                                      </p>
-
-                                      <p className="font-medium text-sm">
-                                        {procedure.recovery_days}{" "}
-                                        {procedure.recovery_days === 1 ? "day" : "days"}
-                                      </p>
-
-                                    </div>
-
-                                    {procedure.starting_price !==
-                                      null && (
-                                      <>
-                                        <div className="text-2xl font-bold text-primary">
-                                          $
-                                          {procedure.starting_price.toLocaleString()}
-                                        </div>
-
-                                        <div className="text-sm text-muted-foreground">
-                                          Starting price · Payment at
-                                          the clinic
-                                        </div>
-                                      </>
-                                    )}
-
-                                  </div>
-
-                                  {/* Selection indicator */}
-
-                                  <div
-                                    className={`w-5 h-5 rounded-full border-2 shrink-0 mt-1 ${
-                                      isSelected
-                                        ? "border-primary bg-primary"
-                                        : "border-muted-foreground"
-                                    }`}
-                                  />
-
-                                </div>
-
-                              </button>
-                            );
-                          })
-                        )}
-
+                                  </button>
+                                ))
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
+                      {selectedClinicProcedures.length > 0 ? (
+                        <div className="space-y-3">
+                          {selectedClinicProcedures.map((procedure) => (
+                            <div key={procedure.id} className="flex items-center justify-between gap-4 rounded-xl border-2 border-primary bg-soft-clay p-4 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
+                              <div className="min-w-0">
+                                <p className="font-semibold">{procedure.name}</p>
+                                <p className="text-muted-foreground text-sm">
+                                  {procedure.starting_price !== null
+                                    ? `From $${procedure.starting_price.toLocaleString()}`
+                                    : "Price provided by clinic"}
+                                  {` · ${procedure.recovery_days} recovery day${procedure.recovery_days === 1 ? "" : "s"}`}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${procedure.name} from your request`}
+                                onClick={() =>
+                                  setSelectedProcedureIds((current) =>
+                                    current.filter((procedureId) => procedureId !== procedure.id)
+                                  )
+                                }
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
+                              >
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+                          Choose a procedure to add it to your request.
+                        </div>
+                      )}
                     </div>
 
                     {/* DOCTORS */}
@@ -962,7 +942,7 @@ export default function ClinicPage() {
                         {/* Choose later */}
 
                         <label
-                          className={`flex gap-4 border-2 rounded-xl p-4 cursor-pointer transition-all ${
+                          className={`flex gap-4 border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${
                             booking.doctorId === ""
                               ? "border-primary bg-soft-clay"
                               : "border-border hover:border-primary/50"
@@ -1004,7 +984,7 @@ export default function ClinicPage() {
 
                           <label
                             key={doctor.id}
-                            className={`flex gap-4 border-2 rounded-xl p-4 cursor-pointer transition-all ${
+                            className={`flex gap-4 border-2 rounded-xl p-4 cursor-pointer transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${
                               booking.doctorId === doctor.id
                                 ? "border-primary bg-soft-clay"
                                 : "border-border hover:border-primary/50"
@@ -1345,7 +1325,7 @@ export default function ClinicPage() {
 
             {/* Your Request */}
 
-            <div className="bg-soft-clay rounded-xl border-2 border-primary p-6">
+            <div className="bg-soft-clay rounded-xl border-2 border-primary p-6 shadow-md shadow-deep-clay-brown/10 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/15">
 
               <h3 className="font-semibold text-lg mb-2">
                 Your Request
@@ -1355,6 +1335,42 @@ export default function ClinicPage() {
                 Select at least one procedure and your travel dates before
                 contacting the clinic.
               </p>
+
+              {selectedClinicProcedures.length > 0 && (
+                <div className="mt-4 space-y-2 border-t border-primary/15 pt-4">
+                  {selectedClinicProcedures.map((procedure) => (
+                    <div key={procedure.id} className="flex items-start justify-between gap-3 text-sm">
+                      <span className="font-medium">{procedure.name}</span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {procedure.starting_price !== null
+                          ? `$${procedure.starting_price.toLocaleString()}`
+                          : "Price on request"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-4 space-y-2 border-t border-primary/15 pt-4 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-muted-foreground">Doctor</span>
+                  <span className="text-right font-medium">
+                    {selectedDoctor?.name || "Choose doctor later"}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-muted-foreground">From</span>
+                  <span className="text-right font-medium">
+                    {booking.startDate ? formatCalendarDate(booking.startDate) : "Not selected"}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-muted-foreground">To</span>
+                  <span className="text-right font-medium">
+                    {booking.endDate ? formatCalendarDate(booking.endDate) : "Not selected"}
+                  </span>
+                </div>
+              </div>
 
               {selectedProcedureIds.length > 0 &&
                 dateRange.from &&
@@ -1372,7 +1388,7 @@ export default function ClinicPage() {
 
             {/* Route Map */}
 
-            <div className="bg-card rounded-xl border border-border p-5">
+            <div className="bg-card rounded-xl border border-border p-5 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
 
               <h3 className="font-semibold mb-3">
                 Route Map
@@ -1432,7 +1448,7 @@ export default function ClinicPage() {
                   : "P";
 
                 return (
-                  <div key={rev.id} className="border border-border rounded-xl p-5 bg-card/50 space-y-3">
+                  <div key={rev.id} className="border border-border rounded-xl p-5 bg-card/50 space-y-3 shadow-sm shadow-deep-clay-brown/5">
                     <div className="flex items-center justify-between">
                       
                       {/* Avatar + Name + Ratings */}
