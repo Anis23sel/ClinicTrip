@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/app/utils/supabase/server";
 import {
-  CONTACT_TOPICS,
+  getContactTopics,
   isContactSenderRole,
   type ContactSenderRole,
 } from "@/app/contact/contactTopics";
@@ -66,11 +66,48 @@ async function getContactIdentity(
     isContactSenderRole(profile.role) &&
     profile.role !== "guest";
 
+  if (hasContactRole) {
+    return {
+      identity: {
+        user,
+        profileId: profile.id,
+        senderRole: profile.role,
+        fullName: getUserFullName(user),
+        email: user.email ?? "",
+      },
+    };
+  }
+
+  // For users without a contact role we check if they are an accommodation partner
+  const { data: accommodationPartner, error: accommodationError } = await supabase
+    .from("accommodation_partners")
+    .select("contact_name")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (accommodationError) {
+    console.error("Could not load accommodation contact profile:", accommodationError);
+    return { error: "We could not load your profile. Please try again." };
+  }
+
+  if (accommodationPartner) {
+    return {
+      identity: {
+        user,
+        profileId: null,
+        senderRole: "accommodation",
+        fullName:
+          accommodationPartner.contact_name?.trim() || getUserFullName(user),
+        email: user.email ?? "",
+      },
+    };
+  }
+
   return {
     identity: {
       user,
-      profileId: hasContactRole ? profile.id : null,
-      senderRole: hasContactRole ? profile.role : "guest",
+      profileId: null,
+      senderRole: "guest",
       fullName: getUserFullName(user),
       email: user.email ?? "",
     },
@@ -128,7 +165,6 @@ export async function POST(request: Request) {
     const otherSubject =
       typeof fields.otherSubject === "string" ? fields.otherSubject.trim() : "";
     const message = typeof fields.message === "string" ? fields.message.trim() : "";
-    const topic = CONTACT_TOPICS.find((item) => item.value === topicValue);
 
     if (fullName.length < 2 || fullName.length > 120) {
       return NextResponse.json(
@@ -154,22 +190,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!topic) {
-      return NextResponse.json(
-        { error: "Please choose a subject." },
-        { status: 400 }
-      );
-    }
-
-    const subject = topic.value === "other" ? otherSubject : topic.subject;
-
-    if (!subject || subject.length > 120) {
-      return NextResponse.json(
-        { error: "Please enter a subject (up to 120 characters)." },
-        { status: 400 }
-      );
-    }
-
     if (message.length < 10 || message.length > 5000) {
       return NextResponse.json(
         { error: "Your message must be between 10 and 5,000 characters." },
@@ -182,6 +202,26 @@ export async function POST(request: Request) {
 
     if ("error" in contactProfile) {
       return NextResponse.json({ error: contactProfile.error }, { status: 500 });
+    }
+
+    const topic = getContactTopics(contactProfile.identity.senderRole).find(
+      (item) => item.value === topicValue
+    );
+
+    if (!topic) {
+      return NextResponse.json(
+        { error: "Please choose a subject available for your account type." },
+        { status: 400 }
+      );
+    }
+
+    const subject = topic.value === "other" ? otherSubject : topic.subject;
+
+    if (!subject || subject.length > 120) {
+      return NextResponse.json(
+        { error: "Please enter a subject (up to 120 characters)." },
+        { status: 400 }
+      );
     }
 
     const { error: insertError } = await supabase
