@@ -128,7 +128,6 @@ export default function ClinicPage() {
       name: "Partner Hotel Premium",
       distance: "5 min walk from clinic",
       roomTypes: [
-        { type: "Single Room", price: 60 },
         { type: "Double Bed Room", price: 80 },
         { type: "Suite", price: 120 },
       ],
@@ -138,7 +137,6 @@ export default function ClinicPage() {
       name: "Partner Hotel Standard",
       distance: "10 min walk from clinic",
       roomTypes: [
-        { type: "Single Room", price: 40 },
         { type: "Double Bed Room", price: 55 },
       ],
     },

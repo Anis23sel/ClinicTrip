@@ -239,7 +239,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           </header>
 
       <div className="flex flex-col gap-5">
-        <article className="rounded-xl border-2 border-primary bg-card p-5 shadow-sm">
+        <article className="rounded-xl border-2 border-primary bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
           <div className="mb-5 flex items-center gap-3">
             <span className="rounded-lg bg-primary/10 p-2 text-primary"><Stethoscope size={20} /></span>
             <div><h3 className="text-lg font-semibold">Clinic</h3><p className="text-sm text-muted-foreground">Your selected consultation</p></div>
@@ -260,7 +260,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           </div>
         </article>
 
-        <article className={`relative rounded-xl border border-border bg-card p-5 transition-opacity ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
+        <article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
           <div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-primary/10 p-2 text-primary"><BedDouble size={20} /></span><div><h3 className="text-lg font-semibold">Accommodation</h3><p className="text-sm text-muted-foreground">Choose a partner hotel</p></div></div>
           <div className="space-y-3">
             {accommodationsLoading && <p className="py-3 text-sm text-muted-foreground">Loading available accommodations...</p>}
@@ -278,7 +278,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                   setAccommodationNotNeeded(false);
                   setAccommodationId(option.id);
                 }}
-                className={`w-full rounded-lg border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${!accommodationNotNeeded && accommodationId === option.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+                className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 ${!accommodationNotNeeded && accommodationId === option.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
               >
                 <span className="flex items-center justify-between gap-3 font-medium">
                   {option.name}
@@ -296,7 +296,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                 setAccommodationNotNeeded(true);
                 setAccommodationId("");
               }}
-              className={`w-full rounded-lg border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${accommodationNotNeeded ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+              className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 ${accommodationNotNeeded ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
             >
               <span className="flex items-center justify-between gap-3 font-medium">
                 Accommodation not needed
@@ -350,7 +350,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         </article>
 
 
-<article className={`relative rounded-xl border border-border bg-card p-5 transition-opacity ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
+<article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
   <div className="mb-5 flex items-center gap-3">
     <span className="rounded-lg bg-primary/10 p-2 text-primary">
       <Car size={20} />
@@ -366,7 +366,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       type="button"
       aria-pressed={transferChoice === "needed"}
       onClick={() => setTransferChoice("needed")}
-      className={`w-full rounded-lg border p-4 text-left transition-colors ${transferChoice === "needed" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+      className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md ${transferChoice === "needed" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
     >
       <span className="flex items-center justify-between gap-3 font-medium">
         Complete transfer package
@@ -386,7 +386,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       type="button"
       aria-pressed={transferChoice === "not_needed"}
       onClick={() => setTransferChoice("not_needed")}
-      className={`w-full rounded-lg border p-4 text-left transition-colors ${transferChoice === "not_needed" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+      className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md ${transferChoice === "not_needed" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
     >
       <span className="flex items-center justify-between gap-3 font-medium">
         Clinic transfers not needed
@@ -414,7 +414,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
 
 
 <aside
-  className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-primary/5 xl:sticky xl:top-24"
+  className="overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-primary/5 transition-shadow hover:shadow-xl hover:shadow-primary/10 xl:sticky xl:top-24"
   aria-live="polite"
 >
   <div className="border-b border-border bg-primary/[0.04] px-5 py-4 sm:px-6">

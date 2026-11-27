@@ -126,10 +126,6 @@ export default function BookingCard({
       distance: "5 min from clinic",
       roomTypes: [
         {
-          type: "Single Room",
-          price: 60,
-        },
-        {
           type: "Double Bed Room",
           price: 80,
         },
@@ -145,10 +141,6 @@ export default function BookingCard({
       name: "Partner Hotel Standard",
       distance: "10 min from clinic",
       roomTypes: [
-        {
-          type: "Single Room",
-          price: 40,
-        },
         {
           type: "Double Bed Room",
           price: 55,
@@ -348,7 +340,7 @@ export default function BookingCard({
 
       {/* Card */}
 
-      <div className="bg-card rounded-lg border border-border p-6">
+      <div className="bg-card rounded-lg border border-border p-6 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
         {/* Header */}
 
         <div className="flex items-start justify-between mb-4">
@@ -514,7 +506,7 @@ export default function BookingCard({
             >
               {cancelling
                 ? "Cancelling..."
-                : "Cancel before payment"}
+                : "Cancel"}
             </button>
           )}
 
