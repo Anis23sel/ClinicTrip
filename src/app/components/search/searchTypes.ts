@@ -2,7 +2,7 @@ export interface Surgery {
   name: string;
   price: number;
   category: string;
-  group: string;
+  bodyPart: string;
 }
 
 export interface MedicalDomainFilter {
@@ -65,6 +65,7 @@ export interface DatabaseProcedure {
   id: string | number;
   name: string;
   category_id: string | number | null;
+  body_part: string | null;
 }
 
 export interface DatabaseCategory {
