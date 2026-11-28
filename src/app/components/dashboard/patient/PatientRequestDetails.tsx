@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { BedDouble, CalendarDays, Car, Check, Clock3, MapPin, Stethoscope } from "lucide-react";
+import { BedDouble, CalendarDays, Car, Check, CircleHelp, Clock3, MapPin, Stethoscope, X } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 
 type RequestDetails = {
@@ -19,6 +19,8 @@ type RequestDetails = {
   price: number | null;
   recoveryDays: number;
   clinicApproved: boolean;
+  patientAccepted: boolean;
+  cancelledAt: string | null;
 };
 
 type AccommodationOption = {
@@ -27,6 +29,20 @@ type AccommodationOption = {
   detail: string;
   roomName: string;
   price: number;
+};
+
+type PaymentVerification = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  city: string;
+  country: string;
+  companionFirstName: string;
+  companionLastName: string;
+  companionEmail: string;
+  companionPhone: string;
+  hasCompanion: boolean;
 };
 
 function formatDate(value: string | null) {
@@ -72,9 +88,16 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const [accommodationOptions, setAccommodationOptions] = useState<AccommodationOption[]>([]);
   const [accommodationsLoading, setAccommodationsLoading] = useState(true);
   const [accommodationError, setAccommodationError] = useState("");
-  const [accommodationNotNeeded, setAccommodationNotNeeded] = useState(false);
+  const [accommodationNotNeeded, setAccommodationNotNeeded] = useState(true);
   const [checkOutByRequest, setCheckOutByRequest] = useState<Record<string, string>>({});
-  const [transferChoice, setTransferChoice] = useState<"needed" | "not_needed" | null>(null);
+  const [transferChoice, setTransferChoice] = useState<"needed" | "not_needed">("not_needed");
+  const [vipPackSelected, setVipPackSelected] = useState(false);
+  const [paymentVerificationOpen, setPaymentVerificationOpen] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState("");
+  const [verification, setVerification] = useState<PaymentVerification>({
+    firstName: "", lastName: "", email: "", phone: "", city: "", country: "",
+    companionFirstName: "", companionLastName: "", companionEmail: "", companionPhone: "", hasCompanion: false,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -93,12 +116,22 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
 
         const { data: profile, error: profileError } = await supabase.from("profiles").select("id").eq("user_id", user.id).single();
         if (profileError || !profile) throw new Error("We could not find your patient profile.");
-        const { data: patient, error: patientError } = await supabase.from("patients").select("id").eq("profile_id", profile.id).maybeSingle();
+        const { data: patient, error: patientError } = await supabase.from("patients").select("id, first_name, last_name, phone").eq("profile_id", profile.id).maybeSingle();
         if (patientError || !patient) throw new Error("No patient record is linked to your account.");
+        const userMetadata = user.user_metadata ?? {};
+        setVerification((current) => ({
+          ...current,
+          firstName: patient.first_name ?? "",
+          lastName: patient.last_name ?? "",
+          email: user.email ?? "",
+          phone: patient.phone ?? "",
+          city: typeof userMetadata.city === "string" ? userMetadata.city : "",
+          country: typeof userMetadata.country === "string" ? userMetadata.country : "",
+        }));
 
         const { data: request, error: requestError } = await supabase
           .from("Patient_request")
-          .select("id, id_clinic, id_patient, procedure, start_date, end_date, final_start_date, final_end_date, doctor_id, price, recovery_days, clinic_decision")
+          .select("id, id_clinic, id_patient, procedure, start_date, end_date, final_start_date, final_end_date, doctor_id, price, recovery_days, clinic_decision, patient_decision, cancelled_at")
           .eq("id", requestId)
           .eq("id_patient", patient.id)
           .maybeSingle();
@@ -129,6 +162,8 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           price: request.price === null ? null : Number(request.price),
           recoveryDays: Number(request.recovery_days ?? 0),
           clinicApproved: request.clinic_decision ?? false,
+          patientAccepted: request.patient_decision ?? false,
+          cancelledAt: request.cancelled_at,
         });
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "We could not load this consultation.");
@@ -232,14 +267,32 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const extraNights = Math.max(0, nights - minimumNights);
   const checkOutDate = selectedCheckOutDate;
   const accommodationTotal = accommodation ? accommodation.price * nights : 0;
-  const clinicTripFee = 100;
+  const clinicTripFee = 120;
+  const vipPackOnlineAmount = 200;
+  const vipHotelRemaining = 750;
+  const vipPackTotal = vipPackOnlineAmount + vipHotelRemaining;
   const transferSelected = transferChoice === "needed";
+  const bookingAccepted = details.clinicApproved && details.patientAccepted && !details.cancelledAt;
+  const lockedOptionsMessage = details.cancelledAt
+    ? "Consultation cancelled"
+    : !details.clinicApproved
+      ? "Available after clinic approval"
+      : "Available after patient acceptance";
+  const paymentLockMessage = details.cancelledAt
+    ? "This consultation is cancelled. Payment and add-ons are unavailable."
+    : details.clinicApproved && !details.patientAccepted
+      ? "Accept the clinic's proposal to unlock payment and add-ons."
+      : "Payment and add-ons are available once the consultation is accepted.";
   const clinicPaymentAtClinic =
-    details.price === null
+    details.price === null || !bookingAccepted
       ? null
-      : Math.max(0, details.price - clinicTripFee) + accommodationTotal + (transferSelected ? 80 : 0);
-  const money = (value: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
-  const optionalLocked = !details.clinicApproved;
+      : vipPackSelected
+        ? details.price
+        : Math.max(0, details.price - clinicTripFee) + accommodationTotal + (transferSelected ? 80 : 0);
+  const money = (value: number, currency = "USD") => new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
+  const optionalLocked = !bookingAccepted;
+  const paymentVerificationInputClass = "mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  const payNowAmount = vipPackSelected ? vipPackOnlineAmount : clinicTripFee;
 
   return (
     <section aria-labelledby="request-details-heading" className="space-y-6">
@@ -288,6 +341,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                 aria-pressed={!accommodationNotNeeded && accommodationId === option.id}
                 disabled={!hasConfirmedInterval || accommodationsLoading}
                 onClick={() => {
+                  setVipPackSelected(false);
                   setAccommodationNotNeeded(false);
                   setAccommodationId(option.id);
                 }}
@@ -308,6 +362,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
               aria-pressed={accommodationNotNeeded}
               disabled={!hasConfirmedInterval}
               onClick={() => {
+                setVipPackSelected(false);
                 setAccommodationNotNeeded(true);
                 setAccommodationId("");
               }}
@@ -363,7 +418,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
               </p>
             </div>
           )}
-          {optionalLocked && <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center"><p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">Available after clinic approval</p></div>}
+          {optionalLocked && <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center"><p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">{lockedOptionsMessage}</p></div>}
         </article>
 
 
@@ -382,7 +437,10 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     <button
       type="button"
       aria-pressed={transferChoice === "needed"}
-      onClick={() => setTransferChoice("needed")}
+      onClick={() => {
+        setVipPackSelected(false);
+        setTransferChoice("needed");
+      }}
       className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 ${transferChoice === "needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
     >
       <span className="flex items-start gap-4">
@@ -402,7 +460,10 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     <button
       type="button"
       aria-pressed={transferChoice === "not_needed"}
-      onClick={() => setTransferChoice("not_needed")}
+      onClick={() => {
+        setVipPackSelected(false);
+        setTransferChoice("not_needed");
+      }}
       className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 ${transferChoice === "not_needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
     >
       <span className="flex items-start gap-4">
@@ -420,10 +481,66 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   {optionalLocked && (
     <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center">
       <p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">
-        Available after clinic approval
+        {lockedOptionsMessage}
       </p>
     </div>
   )}
+</article>
+
+<article className={`relative ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
+<button
+  type="button"
+  aria-pressed={vipPackSelected}
+  disabled={optionalLocked}
+  onClick={() => {
+    setVipPackSelected(true);
+    setAccommodationNotNeeded(true);
+    setAccommodationId("");
+    setTransferChoice("not_needed");
+  }}
+  className={`w-full rounded-xl border p-5 text-left shadow-sm transition-all hover:shadow-md disabled:cursor-not-allowed ${vipPackSelected ? "border-2 border-primary bg-soft-clay" : "border-border bg-card hover:border-primary/50"}`}
+>
+  <span className="flex items-start justify-between gap-4">
+    <span className="flex min-w-0 items-start gap-4">
+      <span className="mt-1"><SelectionRadio selected={vipPackSelected} /></span>
+      <span>
+        <span className="block text-lg font-bold">VIP Pack</span>
+        <span className="mt-1 block text-sm text-muted-foreground">Private care coordination and travel support.</span>
+      </span>
+    </span>
+    <span className="shrink-0 text-lg font-bold text-primary">{money(vipPackTotal)}</span>
+  </span>
+
+  <span className="mt-4 block text-sm leading-6 text-muted-foreground">
+    This guarantees your file, private mobility, and on-site coordination without paying the hotel or clinic upfront:
+  </span>
+
+  <span className="mt-4 grid gap-4 border-t border-primary/15 pt-4 sm:grid-cols-2">
+    <span className="text-sm leading-5">
+      <span className="block font-semibold">Medical Appointments &amp; Procedure Scheduling</span>
+      <span className="mt-1 block text-muted-foreground"> Coordination of your pre-operative consultation, procedure date, and post-op check-up slots with the selected certified clinic.</span>
+    </span>
+    <span className="text-sm leading-5">
+      <span className="block font-semibold">Private Airport &amp; Clinic Transfers</span>
+      <span className="mt-1 block text-muted-foreground">Personal airport welcome with flight-delay tracking and private comfort-van transfers between the airport, partner hotel, and clinic.</span>
+    </span>
+    <span className="text-sm leading-5">
+      <span className="block font-semibold">Partner Hotel Rate Guarantee</span>
+      <span className="mt-1 block text-muted-foreground">Secure the negotiated $750 partner-hotel rate, including daily healthy breakfast, a King Size bed, pre-operative spa access, and priority early check-in or late check-out, without paying the hotel upfront.</span>
+    </span>
+    <span className="text-sm leading-5">
+      <span className="block font-semibold">7/7 Dedicated Concierge Support</span>
+      <span className="mt-1 block text-muted-foreground">A dedicated WhatsApp coordinator, a local SIM or eSIM on arrival, and pharmacy prescription delivery to your hotel.</span>
+    </span>
+  </span>
+</button>
+{optionalLocked && (
+  <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center">
+    <p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">
+      {lockedOptionsMessage}
+    </p>
+  </div>
+)}
 </article>
 
       </div>
@@ -496,40 +613,222 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           Total payment at clinic
         </p>
         <p className="text-xs text-muted-foreground">
-          {details.price === null
-            ? "Processing fee deduction pending"
-            : `Procedure ${money(details.price)} - processing fee ${money(clinicTripFee)}${accommodationTotal > 0 || transferSelected ? " + selected extras" : ""}`}
+          {!bookingAccepted
+            ? paymentLockMessage
+            : vipPackSelected
+              ? details.price === null
+                ? "Procedure price pending; the VIP Pack is paid separately."
+                : `Procedure ${money(details.price)} payable at the clinic. The VIP Pack is paid separately.`
+              : details.price === null
+                ? "Processing fee deduction pending"
+                : `Procedure ${money(details.price)} - processing fee ${money(clinicTripFee)}${accommodationTotal > 0 || transferSelected ? " + selected extras" : ""}`}
         </p>
       </div>
       <span className="text-sm font-semibold text-muted-foreground">
-        {clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}
+        {!bookingAccepted ? "Locked" : clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}
       </span>
     </div>
 
-    {/* Highlighted ClinicTrip processing fee */}
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
-      <span>
-        <span className="block text-base font-bold">
-          ClinicTrip processing fee
+    {bookingAccepted && vipPackSelected && (
+      <div className="space-y-4 border-b border-border pb-4 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-semibold">VIP Pack</span>
+          <span className="font-semibold">{money(vipPackTotal)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
+          <span>
+            <span className="block text-base font-bold">Pay now online</span>
+            <span className="text-xs text-muted-foreground">Refundable until 48h before arrival.</span>
+          </span>
+          <span className="shrink-0 text-2xl font-extrabold text-primary">{money(vipPackOnlineAmount)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+          <span>
+            <span className="block text-sm font-semibold text-muted-foreground">Pay at the hotel</span>
+            <span className="text-xs text-muted-foreground">Remaining balance</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-muted-foreground">{money(vipHotelRemaining)}</span>
+        </div>
+      </div>
+    )}
+
+    {bookingAccepted && !vipPackSelected && (
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
+        <span>
+          <span className="block text-base font-bold">
+            Coordination and booking guarantee fee
+          </span>
+          <span className="text-xs text-muted-foreground">
+            To secure your procedure date, hotel room, and transfer.
+          </span>
         </span>
-        <span className="text-xs text-muted-foreground">
-          Service fee to be paid through ClinicTrip.
+        <span className="text-2xl font-extrabold text-primary">
+          {money(clinicTripFee)}
         </span>
-      </span>
-      <span className="text-2xl font-extrabold text-primary">
-        {money(clinicTripFee)}
-      </span>
-    </div>
+      </div>
+    )}
 
     <button
       type="button"
-      className="w-full rounded-xl bg-orange-500 px-5 py-4 text-base font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
+      disabled={!bookingAccepted}
+      onClick={() => {
+        setPaymentNotice("");
+        setPaymentVerificationOpen(true);
+      }}
+      className="w-full rounded-xl bg-orange-500 px-5 py-4 text-base font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
     >
       Reserve
     </button>
+    {!bookingAccepted && <p role="status" className="text-center text-xs text-muted-foreground">{paymentLockMessage}</p>}
+    {bookingAccepted && <div className="mt-3 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+      <span className="group relative inline-flex">
+        <button
+          type="button"
+          aria-label="More about cancellation terms"
+          aria-describedby="cancellation-terms-tooltip"
+          className="peer inline-flex h-5 w-5 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <CircleHelp size={16} aria-hidden="true" />
+        </button>
+        <span
+          id="cancellation-terms-tooltip"
+          role="tooltip"
+          className="invisible absolute bottom-full left-0 z-20 mb-2 w-64 max-w-[calc(100vw-4rem)] translate-x-0 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs leading-5 text-foreground opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 peer-focus-visible:visible peer-focus-visible:opacity-100"
+        >
+          Additional cancellation terms will be shared once they are confirmed.
+        </span>
+      </span>
+      <span>Free cancellation until 48h before arrival</span>
+    </div>}
   </div>
 </aside>
 
+{paymentVerificationOpen && bookingAccepted && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-deep-clay-brown/25 p-4 backdrop-blur-[2px]"
+    onClick={(event) => {
+      if (event.target === event.currentTarget) setPaymentVerificationOpen(false);
+    }}
+  >
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="payment-verification-title"
+      className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+    >
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border bg-card px-5 py-4 sm:px-7">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Before payment</p>
+          <h2 id="payment-verification-title" className="mt-1 text-xl font-bold">Verify your details</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Please check your contact and travel details before continuing.</p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close verification window"
+          onClick={() => setPaymentVerificationOpen(false)}
+          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-soft-clay hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      <form
+        className="payment-verification-scroll min-h-0 space-y-6 overflow-y-auto p-5 sm:p-7"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setPaymentNotice("Your details are ready. Secure card payment is not connected yet.");
+        }}
+      >
+        <div className="rounded-xl border border-border bg-background p-4">
+          <p className="font-semibold">{details.clinicName} · {details.procedure}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {formatDate(details.finalStartDate || details.startDate)}
+            {(details.finalEndDate || details.endDate) ? ` – ${formatDate(details.finalEndDate || details.endDate)}` : ""}
+          </p>
+        </div>
+
+        <fieldset className="space-y-4">
+          <legend className="mb-2 text-base font-semibold">Main traveler</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium">
+              First name <span className="text-red-500">*</span>
+              <input required autoFocus value={verification.firstName} onChange={(event) => setVerification((current) => ({ ...current, firstName: event.target.value }))} className={paymentVerificationInputClass} />
+            </label>
+            <label className="text-sm font-medium">
+              Last name <span className="text-red-500">*</span>
+              <input required value={verification.lastName} onChange={(event) => setVerification((current) => ({ ...current, lastName: event.target.value }))} className={paymentVerificationInputClass} />
+            </label>
+            <label className="text-sm font-medium">
+              Email <span className="text-red-500">*</span>
+              <input required type="email" value={verification.email} onChange={(event) => setVerification((current) => ({ ...current, email: event.target.value }))} className={paymentVerificationInputClass} />
+            </label>
+            <label className="text-sm font-medium">
+              Phone <span className="text-red-500">*</span>
+              <input required type="tel" value={verification.phone} onChange={(event) => setVerification((current) => ({ ...current, phone: event.target.value }))} className={paymentVerificationInputClass} />
+            </label>
+            <label className="text-sm font-medium">
+              City <span className="text-red-500">*</span>
+              <input required value={verification.city} onChange={(event) => setVerification((current) => ({ ...current, city: event.target.value }))} className={paymentVerificationInputClass} />
+            </label>
+            <label className="text-sm font-medium">
+              Country <span className="text-red-500">*</span>
+              <input required value={verification.country} onChange={(event) => setVerification((current) => ({ ...current, country: event.target.value }))} className={paymentVerificationInputClass} />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-4 border-t border-border pt-5">
+          <legend className="text-base font-semibold">Second traveler <span className="font-normal text-muted-foreground">(optional)</span></legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={verification.hasCompanion} onChange={(event) => setVerification((current) => ({ ...current, hasCompanion: event.target.checked }))} className="h-4 w-4 accent-primary" />
+            Another person is traveling with me
+          </label>
+          {verification.hasCompanion && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium">
+                First name <span className="text-red-500">*</span>
+                <input required value={verification.companionFirstName} onChange={(event) => setVerification((current) => ({ ...current, companionFirstName: event.target.value }))} className={paymentVerificationInputClass} />
+              </label>
+              <label className="text-sm font-medium">
+                Last name <span className="text-red-500">*</span>
+                <input required value={verification.companionLastName} onChange={(event) => setVerification((current) => ({ ...current, companionLastName: event.target.value }))} className={paymentVerificationInputClass} />
+              </label>
+              <label className="text-sm font-medium">
+                Email <span className="text-red-500">*</span>
+                <input required type="email" value={verification.companionEmail} onChange={(event) => setVerification((current) => ({ ...current, companionEmail: event.target.value }))} className={paymentVerificationInputClass} />
+              </label>
+              <label className="text-sm font-medium">
+                Phone <span className="text-red-500">*</span>
+                <input required type="tel" value={verification.companionPhone} onChange={(event) => setVerification((current) => ({ ...current, companionPhone: event.target.value }))} className={paymentVerificationInputClass} />
+              </label>
+            </div>
+          )}
+        </fieldset>
+
+        <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <h3 className="font-semibold">Payment summary</h3>
+          {vipPackSelected ? (
+            <>
+              <div className="flex justify-between gap-4 text-sm"><span>Pay now online · VIP Pack</span><strong>{money(payNowAmount)}</strong></div>
+              <div className="flex justify-between gap-4 text-sm text-muted-foreground"><span>Pay at the hotel</span><span>{money(vipHotelRemaining)} remaining</span></div>
+              <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Procedure payment at clinic</span><span>{details.price === null ? "Pending" : money(details.price)}</span></div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between gap-4 text-sm"><span>Pay now online · Coordination fee</span><strong>{money(payNowAmount)}</strong></div>
+              <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Payment at clinic, including selected extras</span><span>{clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}</span></div>
+            </>
+          )}
+        </div>
+
+        {paymentNotice && <p role="status" className="rounded-lg bg-accent px-3 py-2 text-sm text-foreground">{paymentNotice}</p>}
+        <button type="submit" className="w-full rounded-xl bg-primary px-5 py-3.5 font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+          Payment
+        </button>
+      </form>
+    </section>
+  </div>
+)}
 
 
       </div>
