@@ -75,22 +75,22 @@ const statusConfig: Record<
   }
 > = {
   confirmed: {
-    color: "bg-green-100 text-green-800",
+    color: "bg-primary text-primary-foreground",
     icon: <CheckCircle size={16} />,
   },
 
   pending: {
-    color: "bg-yellow-100 text-yellow-800",
+    color: "bg-accent text-muted-foreground",
     icon: <Clock size={16} />,
   },
 
   completed: {
-    color: "bg-blue-100 text-blue-800",
+    color: "bg-primary text-primary-foreground",
     icon: <CheckCircle size={16} />,
   },
 
   cancelled: {
-    color: "bg-red-100 text-red-800",
+    color: "bg-blush-terracotta/60 text-deep-clay-brown",
     icon: <XCircle size={16} />,
   },
 };
@@ -268,7 +268,7 @@ export default function BookingCard({
   if (booking.cancelledAt) {
     return {
       label: "Cancelled",
-      color: "bg-red-100 text-red-800",
+      color: "bg-blush-terracotta/60 text-deep-clay-brown",
       icon: <XCircle size={16} />,
     };
   }
@@ -279,8 +279,7 @@ export default function BookingCard({
     ) {
       return {
         label: "Accepted",
-        color:
-          "bg-green-100 text-green-800",
+        color: "bg-primary text-primary-foreground",
         icon: <CheckCircle size={16} />,
       };
     }
@@ -288,8 +287,7 @@ export default function BookingCard({
     if (booking.clinicDecision) {
       return {
         label: "Clinic Accepted",
-        color:
-          "bg-blue-100 text-blue-800",
+        color: "bg-blush-terracotta/60 text-deep-clay-brown",
         icon: <CheckCircle size={16} />,
       };
     }
@@ -297,16 +295,14 @@ export default function BookingCard({
     if (booking.inquiryCompleted) {
       return {
         label: "In Progress",
-        color:
-          "bg-yellow-100 text-yellow-800",
+        color: "bg-blush-terracotta/35 text-burnt-sienna",
         icon: <Clock size={16} />,
       };
     }
 
     return {
       label: "Waiting for Inquiry",
-      color:
-        "bg-yellow-100 text-yellow-800",
+      color: "bg-accent text-muted-foreground",
       icon: <Clock size={16} />,
     };
   }

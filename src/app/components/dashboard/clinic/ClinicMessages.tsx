@@ -471,7 +471,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
               <div className="pt-2 border-t border-border/60">
                 <p className="text-xs text-muted-foreground mb-1">Status</p>
-                <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${activeRequest.status === "Accepted" ? "bg-soft-clay text-primary" : "bg-accent text-muted-foreground"}`}>
                   {activeRequest.status}
                 </span>
               </div>

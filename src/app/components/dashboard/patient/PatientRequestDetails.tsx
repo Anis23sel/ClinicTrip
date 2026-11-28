@@ -50,6 +50,19 @@ function daysBetween(startDate: string | null, endDate: string | null) {
   return Math.round((end.getTime() - start.getTime()) / 86_400_000);
 }
 
+function SelectionRadio({ selected }: { selected: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+        selected ? "border-primary" : "border-muted-foreground"
+      }`}
+    >
+      {selected && <span className="h-2 w-2 rounded-full bg-primary" />}
+    </span>
+  );
+}
+
 export default function PatientRequestDetails({ requestId }: { requestId: string | null }) {
   const [supabase] = useState(() => createClient());
   const [details, setDetails] = useState<RequestDetails | null>(null);
@@ -278,14 +291,16 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                   setAccommodationNotNeeded(false);
                   setAccommodationId(option.id);
                 }}
-                className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 ${!accommodationNotNeeded && accommodationId === option.id ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+                className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
               >
-                <span className="flex items-center justify-between gap-3 font-medium">
-                  {option.name}
-                  {!accommodationNotNeeded && accommodationId === option.id && <Check size={17} className="text-primary" />}
+                <span className="flex items-start gap-4">
+                  <span className="mt-1"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{option.name}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{option.detail}</span>
+                    <span className="mt-3 block font-semibold text-primary">{money(option.price)} / night</span>
+                  </span>
                 </span>
-                <span className="mt-1 block text-xs text-muted-foreground">{option.detail}</span>
-                <span className="mt-3 block font-semibold text-primary">{money(option.price)} / night</span>
               </button>
             ))}
             <button
@@ -296,13 +311,15 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                 setAccommodationNotNeeded(true);
                 setAccommodationId("");
               }}
-              className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 ${accommodationNotNeeded ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+              className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 ${accommodationNotNeeded ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
             >
-              <span className="flex items-center justify-between gap-3 font-medium">
-                Accommodation not needed
-                {accommodationNotNeeded && <Check size={17} className="text-primary" />}
+              <span className="flex items-start gap-4">
+                <span className="mt-1"><SelectionRadio selected={accommodationNotNeeded} /></span>
+                <span>
+                  <span className="block font-semibold">Accommodation not needed</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">I will arrange my own accommodation.</span>
+                </span>
               </span>
-              <span className="mt-1 block text-xs text-muted-foreground">I will arrange my own accommodation.</span>
             </button>
           </div>
           {!hasConfirmedInterval && <p role="status" className="mt-3 text-sm text-muted-foreground">Accommodation dates will be available after the clinic confirms both procedure dates.</p>}
@@ -366,19 +383,19 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       type="button"
       aria-pressed={transferChoice === "needed"}
       onClick={() => setTransferChoice("needed")}
-      className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md ${transferChoice === "needed" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+      className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 ${transferChoice === "needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
     >
-      <span className="flex items-center justify-between gap-3 font-medium">
-        Complete transfer package
-        {transferChoice === "needed" && <Check size={17} className="text-primary" />}
-      </span>
-
-      <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-        Round-trip airport pickup and daily hotel to clinic rides.
-      </span>
-
-      <span className="mt-3 block text-lg font-bold text-primary">
-        {money(80)} total
+      <span className="flex items-start gap-4">
+        <span className="mt-1"><SelectionRadio selected={transferChoice === "needed"} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Complete transfer package</span>
+          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+            Round-trip airport pickup and daily hotel to clinic rides.
+          </span>
+          <span className="mt-3 block text-lg font-bold text-primary">
+            {money(80)} total
+          </span>
+        </span>
       </span>
     </button>
 
@@ -386,14 +403,16 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       type="button"
       aria-pressed={transferChoice === "not_needed"}
       onClick={() => setTransferChoice("not_needed")}
-      className={`w-full rounded-lg border p-4 text-left transition-all hover:shadow-md ${transferChoice === "not_needed" ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+      className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 ${transferChoice === "not_needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
     >
-      <span className="flex items-center justify-between gap-3 font-medium">
-        Clinic transfers not needed
-        {transferChoice === "not_needed" && <Check size={17} className="text-primary" />}
-      </span>
-      <span className="mt-1 block text-xs text-muted-foreground">
-        I will arrange my own airport and clinic transportation.
+      <span className="flex items-start gap-4">
+        <span className="mt-1"><SelectionRadio selected={transferChoice === "not_needed"} /></span>
+        <span>
+          <span className="block font-semibold">Clinic transfers not needed</span>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            I will arrange my own airport and clinic transportation.
+          </span>
+        </span>
       </span>
     </button>
   </div>
@@ -506,7 +525,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       type="button"
       className="w-full rounded-xl bg-orange-500 px-5 py-4 text-base font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2"
     >
-      Pay processing fees
+      Reserve
     </button>
   </div>
 </aside>
