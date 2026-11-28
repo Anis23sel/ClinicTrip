@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, Plane, Car, ChevronDown, Plus, X } from "lucide-react";
+import { MapPin, Plane, Car, ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, Plus, X } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/app/utils/supabase/client";
 import ClinicGallery, { type ClinicGalleryImage } from "@/app/components/clinic/ClinicGallery";
@@ -93,6 +93,7 @@ export default function ClinicPage() {
   const [error, setError] = useState("");
 
   const [activeTab, setActiveTab] = useState<BookingTab>("clinic");
+  const [accommodationPhotoIndexes, setAccommodationPhotoIndexes] = useState<Record<string, number>>({});
 
   /*
    * ============================================================
@@ -141,6 +142,7 @@ export default function ClinicPage() {
       ],
     },
   ];
+  const accommodationPhotoCount = 4;
 
   /*
    * ============================================================
@@ -1111,6 +1113,35 @@ export default function ClinicPage() {
                         key={accommodation.id}
                         className="border-2 border-border rounded-xl p-5"
                       >
+
+                        <div className="relative mb-4 flex h-48 items-center justify-center overflow-hidden rounded-lg border border-border bg-soft-clay shadow-md shadow-primary/10 sm:h-64">
+                          <ImageIcon size={48} strokeWidth={1.4} className="text-primary/40" aria-hidden="true" />
+                          <button
+                            type="button"
+                            aria-label={`Previous photo for ${accommodation.name}`}
+                            onClick={() => setAccommodationPhotoIndexes((current) => ({
+                              ...current,
+                              [accommodation.id]: ((current[accommodation.id] ?? 0) - 1 + accommodationPhotoCount) % accommodationPhotoCount,
+                            }))}
+                            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            <ChevronLeft size={20} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Next photo for ${accommodation.name}`}
+                            onClick={() => setAccommodationPhotoIndexes((current) => ({
+                              ...current,
+                              [accommodation.id]: ((current[accommodation.id] ?? 0) + 1) % accommodationPhotoCount,
+                            }))}
+                            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            <ChevronRight size={20} />
+                          </button>
+                          <span aria-live="polite" className="absolute bottom-3 right-3 rounded-full bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground shadow-sm">
+                            {(accommodationPhotoIndexes[accommodation.id] ?? 0) + 1} / {accommodationPhotoCount}
+                          </span>
+                        </div>
 
                         <div className="mb-4">
 

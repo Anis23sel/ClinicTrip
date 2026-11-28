@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { BedDouble, CalendarDays, Car, Check, CircleHelp, Clock3, MapPin, Stethoscope, X } from "lucide-react";
+import { BedDouble, CalendarDays, Car, Check, CircleHelp, Clock3, Image as ImageIcon, MapPin, Stethoscope, X } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 
 type RequestDetails = {
@@ -86,6 +86,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const [error, setError] = useState("");
   const [accommodationId, setAccommodationId] = useState("");
   const [accommodationOptions, setAccommodationOptions] = useState<AccommodationOption[]>([]);
+  const [previewAccommodation, setPreviewAccommodation] = useState<AccommodationOption | null>(null);
   const [accommodationsLoading, setAccommodationsLoading] = useState(true);
   const [accommodationError, setAccommodationError] = useState("");
   const [accommodationNotNeeded, setAccommodationNotNeeded] = useState(true);
@@ -335,27 +336,37 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
               <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No partner accommodations with available rooms are listed right now.</p>
             )}
             {accommodationOptions.map((option) => (
-              <button
-                type="button"
+              <div
                 key={option.id}
-                aria-pressed={!accommodationNotNeeded && accommodationId === option.id}
-                disabled={!hasConfirmedInterval || accommodationsLoading}
-                onClick={() => {
-                  setVipPackSelected(false);
-                  setAccommodationNotNeeded(false);
-                  setAccommodationId(option.id);
-                }}
-                className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
+                className={`flex items-center gap-3 rounded-xl border p-3 transition-all sm:gap-4 sm:p-4 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary bg-soft-clay" : "border-border bg-card hover:border-primary/50"}`}
               >
-                <span className="flex items-start gap-4">
-                  <span className="mt-1"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id} /></span>
+                <button
+                  type="button"
+                  aria-label={`Preview photo for ${option.name}`}
+                  onClick={() => setPreviewAccommodation(option)}
+                  className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background shadow-md shadow-primary/10 transition hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-24 sm:w-32"
+                >
+                  <ImageIcon size={28} strokeWidth={1.5} className="text-primary/50" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!accommodationNotNeeded && accommodationId === option.id}
+                  disabled={!hasConfirmedInterval || accommodationsLoading}
+                  onClick={() => {
+                    setVipPackSelected(false);
+                    setAccommodationNotNeeded(false);
+                    setAccommodationId(option.id);
+                  }}
+                  className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:cursor-not-allowed disabled:opacity-50 sm:gap-4"
+                >
+                  <span className="mt-1 shrink-0"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{option.name}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">{option.detail}</span>
                     <span className="mt-3 block font-semibold text-primary">{money(option.price)} / night</span>
                   </span>
-                </span>
-              </button>
+                </button>
+              </div>
             ))}
             <button
               type="button"
@@ -702,6 +713,40 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     </div>}
   </div>
 </aside>
+
+{previewAccommodation && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-deep-clay-brown/25 p-4 backdrop-blur-[2px]"
+    onClick={(event) => {
+      if (event.target === event.currentTarget) setPreviewAccommodation(null);
+    }}
+  >
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="accommodation-preview-title"
+      className="w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+    >
+      <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Photo preview</p>
+          <h2 id="accommodation-preview-title" className="mt-1 text-lg font-bold">{previewAccommodation.name}</h2>
+        </div>
+        <button
+          type="button"
+          aria-label="Close photo preview"
+          onClick={() => setPreviewAccommodation(null)}
+          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-soft-clay hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <X size={20} />
+        </button>
+      </div>
+      <div className="flex aspect-[4/3] items-center justify-center bg-background sm:aspect-[16/9]">
+        <ImageIcon size={88} strokeWidth={1.25} className="text-primary/35" aria-hidden="true" />
+      </div>
+    </section>
+  </div>
+)}
 
 {paymentVerificationOpen && bookingAccepted && (
   <div
