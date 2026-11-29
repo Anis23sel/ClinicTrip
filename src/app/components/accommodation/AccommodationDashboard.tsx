@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   BedDouble,
   Building2,
@@ -31,8 +31,10 @@ const tabs: { id: Tab; label: string; icon: typeof Building2 }[] = [
 
 export default function AccommodationDashboard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
   const [supabase] = useState(() => createClient());
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const activeTab = tabs.find(({ id }) => id === tabParam)?.id ?? "overview";
   const [account, setAccount] = useState<AccommodationAccount | null>(null);
   const [rooms, setRooms] = useState<AccommodationRoom[]>([]);
   const [isEditing, setIsEditing] = useState(false);
@@ -48,6 +50,10 @@ export default function AccommodationDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const setActiveTab = (tab: Tab) => {
+    router.replace(`/dashboard/accommodation?tab=${tab}`, { scroll: false });
+  };
 
   useEffect(() => {
     let cancelled = false;

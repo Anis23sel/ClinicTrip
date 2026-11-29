@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   Building2,
@@ -15,20 +15,16 @@ import {
   Plus,
   Search,
   ShieldCheck,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
-import {
-  adminDemoCookieName,
-  adminDemoSessionKey,
-} from "@/app/components/dashboard/admin/adminDemoAuth";
 
 type Status = "Active" | "Pending" | "Suspended";
 type DashboardTab = "overview" | "patients" | "clinics" | "accommodations" | "associations";
 type Patient = {
   id: string;
+  profileId: string;
   name: string;
   email: string;
   phone: string;
@@ -37,14 +33,18 @@ type Patient = {
 };
 type Clinic = {
   id: string;
+  profileId: string;
   name: string;
   email: string;
   city: string;
+  cityId: string;
   specialties: string;
   status: Status;
 };
 type Accommodation = {
   id: string;
+  profileId: string;
+  userId: string;
   name: string;
   email: string;
   city: string;
@@ -60,33 +60,10 @@ type AdminData = {
   associations: Association[];
 };
 type EntityType = "clinic" | "accommodation";
+type ClinicEdit = { name: string; email: string; cityId: string };
+type AccommodationEdit = { name: string; city: string; address: string };
 
-const storageKey = "clinictrip-admin-dashboard-v1";
 const supabase = createClient();
-
-const initialData: AdminData = {
-  patients: [
-    { id: "PT-1001", name: "Olivia Carter", email: "olivia.carter@example.com", phone: "+1 202 555 0134", joined: "Oct 28, 2026", status: "Active" },
-    { id: "PT-1002", name: "Noah Williams", email: "noah.williams@example.com", phone: "+44 20 7946 0211", joined: "Oct 26, 2026", status: "Active" },
-    { id: "PT-1003", name: "Amelia Brown", email: "amelia.brown@example.com", phone: "+33 6 12 34 56 78", joined: "Oct 24, 2026", status: "Pending" },
-    { id: "PT-1004", name: "Liam Johnson", email: "liam.johnson@example.com", phone: "+49 30 555 0198", joined: "Oct 21, 2026", status: "Suspended" },
-  ],
-  clinics: [
-    { id: "CL-201", name: "Bosphorus Medical Center", email: "hello@bosphorus.example", city: "Istanbul", specialties: "Dentistry, Cosmetic surgery", status: "Active" },
-    { id: "CL-202", name: "Anatolia Health Clinic", email: "contact@anatolia.example", city: "Istanbul", specialties: "Fertility, Dental", status: "Pending" },
-    { id: "CL-203", name: "Aegean Wellness Hospital", email: "care@aegean.example", city: "Izmir", specialties: "Ophthalmology, Wellness", status: "Active" },
-  ],
-  accommodations: [
-    { id: "AC-301", name: "The Bosphorus Stay", email: "partner@bosphorusstay.example", city: "Istanbul", address: "Cihangir, Beyoglu", rooms: 18, status: "Active" },
-    { id: "AC-302", name: "Golden Horn Suites", email: "hello@goldenhorn.example", city: "Istanbul", address: "Balat, Fatih", rooms: 12, status: "Pending" },
-    { id: "AC-303", name: "Olive Grove Hotel", email: "stay@olivegrove.example", city: "Izmir", address: "Alsancak, Konak", rooms: 26, status: "Active" },
-  ],
-  associations: [
-    { clinicId: "CL-201", accommodationId: "AC-301" },
-    { clinicId: "CL-202", accommodationId: "AC-302" },
-    { clinicId: "CL-203", accommodationId: "AC-303" },
-  ],
-};
 
 const tabs: { id: DashboardTab; label: string; icon: typeof Users }[] = [
   { id: "overview", label: "Overview", icon: Activity },
@@ -96,13 +73,107 @@ const tabs: { id: DashboardTab; label: string; icon: typeof Users }[] = [
   { id: "associations", label: "Clinic partnerships", icon: Link2 },
 ];
 
-function isAdminData(value: unknown): value is AdminData {
-  if (!value || typeof value !== "object") return false;
-  const data = value as Record<string, unknown>;
-  return Array.isArray(data.patients)
-    && Array.isArray(data.clinics)
-    && Array.isArray(data.accommodations)
-    && Array.isArray(data.associations);
+type AdminProfileRow = { id: string; user_id: string; role: string; account_status: Status };
+type CityRow = { id: string; city: string };
+
+async function fetchAdminData(): Promise<{ data: AdminData; cities: CityRow[] }> {
+  const results = await Promise.all([
+    supabase.from("profiles").select("id, user_id, role, account_status"),
+    supabase.from("patients").select("id, profile_id, first_name, last_name, email, phone"),
+    supabase.from("clinics").select("id, profile_id, clinic_name, email, city_id, is_active"),
+    supabase.from("cities").select("id, city").order("city"),
+    supabase.from("clinic_procedures").select("clinic_id, procedure_id"),
+    supabase.from("medical_procedure").select("id, name"),
+    supabase.from("accommodations").select("id, name, city, address, is_active"),
+    supabase.from("accommodation_partners").select("user_id, accommodation_id, email"),
+    supabase.from("accommodation_rooms").select("accommodation_id, available_rooms"),
+    supabase.from("clinic_accommodations").select("clinic_id, accommodation_id"),
+  ]);
+  const failedQuery = results.find((result) => result.error);
+  if (failedQuery?.error) throw failedQuery.error;
+
+  const [
+    profilesResult,
+    patientsResult,
+    clinicsResult,
+    citiesResult,
+    clinicProceduresResult,
+    proceduresResult,
+    accommodationsResult,
+    partnersResult,
+    roomsResult,
+    associationsResult,
+  ] = results;
+  const profiles = (profilesResult.data ?? []) as AdminProfileRow[];
+  const cities = (citiesResult.data ?? []) as CityRow[];
+  const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
+  const profileByUserId = new Map(profiles.map((profile) => [profile.user_id, profile]));
+  const cityById = new Map(cities.map((city) => [String(city.id), city.city]));
+  const procedureById = new Map((proceduresResult.data ?? []).map((procedure) => [String(procedure.id), procedure.name]));
+  const specialtiesByClinic = new Map<string, Set<string>>();
+
+  for (const link of clinicProceduresResult.data ?? []) {
+    const specialty = procedureById.get(String(link.procedure_id));
+    if (!specialty) continue;
+    const current = specialtiesByClinic.get(String(link.clinic_id)) ?? new Set<string>();
+    current.add(specialty);
+    specialtiesByClinic.set(String(link.clinic_id), current);
+  }
+
+  const data: AdminData = {
+    patients: (patientsResult.data ?? []).flatMap((patient) => {
+      const profile = profileById.get(patient.profile_id);
+      if (!profile || profile.role !== "patient") return [];
+      return [{
+        id: String(patient.id),
+        profileId: profile.id,
+        name: [patient.first_name, patient.last_name].filter(Boolean).join(" "),
+        email: patient.email ?? "",
+        phone: patient.phone ?? "",
+        joined: "—",
+        status: profile.account_status,
+      }];
+    }),
+    clinics: (clinicsResult.data ?? []).flatMap((clinic) => {
+      const profile = profileById.get(clinic.profile_id);
+      if (!profile || profile.role !== "clinic") return [];
+      return [{
+        id: String(clinic.id),
+        profileId: profile.id,
+        name: clinic.clinic_name,
+        email: clinic.email ?? "",
+        city: cityById.get(String(clinic.city_id)) ?? "Unknown city",
+        cityId: String(clinic.city_id),
+        specialties: [...(specialtiesByClinic.get(String(clinic.id)) ?? [])].join(", ") || "No specialties listed",
+        status: profile.account_status,
+      }];
+    }),
+    accommodations: (accommodationsResult.data ?? []).flatMap((accommodation) => {
+      const partner = (partnersResult.data ?? []).find((item) => item.accommodation_id === accommodation.id);
+      if (!partner) return [];
+      const profile = profileByUserId.get(partner.user_id);
+      if (!profile || profile.role !== "accommodation") return [];
+      const rooms = (roomsResult.data ?? [])
+        .filter((room) => room.accommodation_id === accommodation.id)
+        .reduce((total, room) => total + Number(room.available_rooms ?? 0), 0);
+      return [{
+        id: String(accommodation.id),
+        profileId: profile.id,
+        userId: partner.user_id,
+        name: accommodation.name,
+        email: partner.email ?? "",
+        city: accommodation.city,
+        address: accommodation.address,
+        rooms,
+        status: profile.account_status,
+      }];
+    }),
+    associations: (associationsResult.data ?? []).map((association) => ({
+      clinicId: String(association.clinic_id),
+      accommodationId: String(association.accommodation_id),
+    })),
+  };
+  return { data, cities };
 }
 
 function badgeClass(status: Status) {
@@ -113,28 +184,31 @@ function badgeClass(status: Status) {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const [data, setData] = useState<AdminData>(initialData);
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const [data, setData] = useState<AdminData>({ patients: [], clinics: [], accommodations: [], associations: [] });
+  const [cities, setCities] = useState<CityRow[]>([]);
   const [ready, setReady] = useState(false);
   const [accessReady, setAccessReady] = useState(false);
-  const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
+  const activeTab = tabs.find(({ id }) => id === tabParam)?.id ?? "overview";
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | Status>("All");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<{ type: EntityType; id?: string } | null>(null);
   const [clinicForLink, setClinicForLink] = useState("");
   const [accommodationForLink, setAccommodationForLink] = useState("");
   const [showPatientDetails, setShowPatientDetails] = useState<Patient | null>(null);
 
+  const setActiveTab = (tab: DashboardTab) => {
+    router.replace(`/dashboard/admin?tab=${tab}`, { scroll: false });
+  };
+
   useEffect(() => {
     let cancelled = false;
-    const verifyAccess = async () => {
+    const loadDashboard = async () => {
       try {
-        if (window.sessionStorage.getItem(adminDemoSessionKey) === "true") {
-          if (!cancelled) setAccessReady(true);
-          return;
-        }
-
         const { data: { user }, error: userError } = await supabase.auth.getUser();
         if (userError) throw userError;
         if (!user) {
@@ -146,57 +220,34 @@ export default function AdminDashboard() {
           .from("profiles")
           .select("role")
           .eq("user_id", user.id)
-          .single();
+          .limit(1)
+          .maybeSingle();
         if (profileError) throw profileError;
         if (profile?.role !== "admin") {
           router.replace("/login");
           return;
         }
-        if (!cancelled) setAccessReady(true);
-      } catch (accessError) {
-        console.error("Could not verify admin dashboard access:", accessError);
+
+        const result = await fetchAdminData();
         if (!cancelled) {
-          setError("We couldn't verify your admin access. Please sign in again.");
-          router.replace("/login");
+          setData(result.data);
+          setCities(result.cities);
+          setAccessReady(true);
+          setError("");
         }
+      } catch (accessError) {
+        console.error("Could not load admin dashboard data:", accessError);
+        if (!cancelled) setError(accessError instanceof Error ? accessError.message : "We couldn't load admin dashboard data.");
+      } finally {
+        if (!cancelled) setReady(true);
       }
     };
 
-    void verifyAccess();
+    void loadDashboard();
     return () => {
       cancelled = true;
     };
   }, [router]);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (!isAdminData(parsed)) {
-          throw new Error("Saved admin demo data is invalid. Clear this site's local storage to restore the sample dashboard.");
-        }
-        setData(parsed);
-      }
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load admin demo data.");
-    } finally {
-      setReady(true);
-    }
-  }, []);
-
-  const persist = (next: AdminData, message: string) => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-      setData(next);
-      setError("");
-      setNotice(message);
-      return true;
-    } catch {
-      setError("Could not save your change in this browser. Check your storage settings and try again.");
-      return false;
-    }
-  };
 
   const counts = useMemo(() => ({
     patients: data.patients.length,
@@ -205,14 +256,13 @@ export default function AdminDashboard() {
     pending: [...data.patients, ...data.clinics, ...data.accommodations].filter((item) => item.status === "Pending").length,
   }), [data]);
 
-  const signOut = async () => {
-    if (window.sessionStorage.getItem(adminDemoSessionKey) === "true") {
-      window.sessionStorage.removeItem(adminDemoSessionKey);
-      document.cookie = `${adminDemoCookieName}=; Path=/; Max-Age=0; SameSite=Lax`;
-      router.replace("/login");
-      return;
-    }
+  const refreshData = async () => {
+    const result = await fetchAdminData();
+    setData(result.data);
+    setCities(result.cities);
+  };
 
+  const signOut = async () => {
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) {
       setError(`Could not sign out: ${signOutError.message}`);
@@ -221,55 +271,146 @@ export default function AdminDashboard() {
     router.replace("/login");
   };
 
-  const updateStatus = (type: "patient" | EntityType, id: string, status: Status) => {
-    if (type === "patient") {
-      persist({ ...data, patients: data.patients.map((item) => item.id === id ? { ...item, status } : item) }, `Patient status changed to ${status.toLowerCase()}.`);
-    } else if (type === "clinic") {
-      persist({ ...data, clinics: data.clinics.map((item) => item.id === id ? { ...item, status } : item) }, `Clinic status changed to ${status.toLowerCase()}.`);
-    } else {
-      persist({ ...data, accommodations: data.accommodations.map((item) => item.id === id ? { ...item, status } : item) }, `Accommodation status changed to ${status.toLowerCase()}.`);
+  const updateStatus = async (type: "patient" | EntityType, id: string, status: Status) => {
+    setError("");
+    setNotice("");
+    setSaving(true);
+    try {
+      let profileUpdate;
+      if (type === "patient") {
+        const patient = data.patients.find((item) => item.id === id);
+        if (!patient) throw new Error("The selected patient is no longer in the list. Refresh and try again.");
+        profileUpdate = await supabase.from("profiles")
+          .update({ account_status: status }).eq("id", patient.profileId).select("id").single();
+      } else if (type === "clinic") {
+        const clinic = data.clinics.find((item) => item.id === id);
+        if (!clinic) throw new Error("The selected clinic is no longer in the list. Refresh and try again.");
+        profileUpdate = await supabase.from("profiles")
+          .update({ account_status: status }).eq("id", clinic.profileId).select("id").single();
+      } else {
+        const accommodation = data.accommodations.find((item) => item.id === id);
+        if (!accommodation) throw new Error("The selected accommodation is no longer in the list. Refresh and try again.");
+        profileUpdate = await supabase.from("profiles")
+          .update({ account_status: status }).eq("id", accommodation.profileId).select("id").single();
+      }
+      const { error: profileError } = profileUpdate;
+      if (profileError) throw profileError;
+
+      if (type === "clinic") {
+        const { error: clinicError } = await supabase
+          .from("clinics")
+          .update({ is_active: status === "Active" })
+          .eq("id", id)
+          .select("id")
+          .single();
+        if (clinicError) throw clinicError;
+      } else if (type === "accommodation") {
+        const { error: accommodationError } = await supabase
+          .from("accommodations")
+          .update({ is_active: status === "Active" })
+          .eq("id", id)
+          .select("id")
+          .single();
+        if (accommodationError) throw accommodationError;
+      }
+
+      await refreshData();
+      setNotice(`${type === "patient" ? "Patient" : type === "clinic" ? "Clinic" : "Accommodation"} status changed to ${status.toLowerCase()}.`);
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : "Could not update account status.");
+      try {
+        await refreshData();
+      } catch (refreshError) {
+        setError(`${statusError instanceof Error ? statusError.message : "Could not update account status."} Data refresh failed: ${refreshError instanceof Error ? refreshError.message : "unknown error"}`);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
-  const saveEntity = (type: EntityType, values: Omit<Clinic, "id"> | Omit<Accommodation, "id">, id?: string) => {
-    let saved = false;
-    if (type === "clinic") {
-      const clinic = values as Omit<Clinic, "id">;
-      const clinics = id
-        ? data.clinics.map((item) => item.id === id ? { ...item, ...clinic } : item)
-        : [...data.clinics, { ...clinic, id: `CL-${Date.now()}` }];
-      saved = persist({ ...data, clinics }, id ? "Clinic details updated." : "Clinic added to the demo directory.");
-    } else {
-      const accommodation = values as Omit<Accommodation, "id">;
-      const accommodations = id
-        ? data.accommodations.map((item) => item.id === id ? { ...item, ...accommodation } : item)
-        : [...data.accommodations, { ...accommodation, id: `AC-${Date.now()}` }];
-      saved = persist({ ...data, accommodations }, id ? "Accommodation details updated." : "Accommodation added to the demo directory.");
-    }
-    if (saved) {
+  const saveEntity = async (type: EntityType, values: ClinicEdit | AccommodationEdit, id: string) => {
+    setError("");
+    setNotice("");
+    setSaving(true);
+    try {
+      if (type === "clinic") {
+        const clinic = values as ClinicEdit;
+        const { error: updateError } = await supabase
+          .from("clinics")
+          .update({ clinic_name: clinic.name, email: clinic.email, city_id: clinic.cityId })
+          .eq("id", id)
+          .select("id")
+          .single();
+        if (updateError) throw updateError;
+      } else {
+        const accommodation = values as AccommodationEdit;
+        const { error: updateError } = await supabase
+          .from("accommodations")
+          .update({ name: accommodation.name, city: accommodation.city, address: accommodation.address })
+          .eq("id", id)
+          .select("id")
+          .single();
+        if (updateError) throw updateError;
+      }
+      await refreshData();
       setEditing(null);
+      setNotice(type === "clinic" ? "Clinic details updated." : "Accommodation details updated.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not save these changes.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const addAssociation = () => {
+  const addAssociation = async () => {
     if (!clinicForLink || !accommodationForLink) {
       setError("Choose both a clinic and an accommodation to create a partnership.");
       return;
     }
-    if (data.associations.some((item) => item.clinicId === clinicForLink && item.accommodationId === accommodationForLink)) {
-      setError("This clinic and accommodation are already associated.");
-      return;
-    }
-    const saved = persist({
-      ...data,
-      associations: [...data.associations, { clinicId: clinicForLink, accommodationId: accommodationForLink }],
-    }, "Clinic and accommodation linked.");
-    if (saved) {
+    setError("");
+    setNotice("");
+    setSaving(true);
+    try {
+      const { error: insertError } = await supabase.from("clinic_accommodations").insert({
+        clinic_id: clinicForLink,
+        accommodation_id: accommodationForLink,
+      });
+      if (insertError) {
+        if (insertError.code === "23505") throw new Error("This clinic and accommodation are already associated.");
+        throw insertError;
+      }
+      await refreshData();
       setClinicForLink("");
       setAccommodationForLink("");
+      setNotice("Clinic and accommodation linked.");
+    } catch (linkError) {
+      setError(linkError instanceof Error ? linkError.message : "Could not create this partnership.");
+    } finally {
+      setSaving(false);
     }
   };
 
+  const removeAssociation = async (association: Association) => {
+    setError("");
+    setNotice("");
+    setSaving(true);
+    try {
+      const { error: deleteError } = await supabase
+        .from("clinic_accommodations")
+        .delete()
+        .eq("clinic_id", association.clinicId)
+        .eq("accommodation_id", association.accommodationId)
+        .select("clinic_id")
+        .single();
+      if (deleteError) throw deleteError;
+      await refreshData();
+      setNotice("Partnership removed.");
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Could not remove this partnership.");
+    } finally {
+      setSaving(false);
+    }
+  };
   const filteredPatients = data.patients.filter((patient) =>
     (statusFilter === "All" || patient.status === statusFilter)
     && `${patient.name} ${patient.email} ${patient.id}`.toLowerCase().includes(search.toLowerCase()),
@@ -287,8 +428,16 @@ export default function AdminDashboard() {
   const clinicName = (id: string) => data.clinics.find((item) => item.id === id)?.name ?? "Clinic removed";
   const accommodationName = (id: string) => data.accommodations.find((item) => item.id === id)?.name ?? "Accommodation removed";
 
-  if (!ready || !accessReady) {
+  if (!ready) {
     return <main className="min-h-[60vh] px-4 py-16 text-center text-muted-foreground">Loading admin dashboard...</main>;
+  }
+  if (!accessReady) {
+    return (
+      <main className="min-h-[60vh] px-4 py-16 text-center">
+        <p role="alert" className="text-error">{error || "Admin access is required to view this dashboard."}</p>
+        <button onClick={() => router.replace("/login")} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm hover:bg-accent">Return to sign in</button>
+      </main>
+    );
   }
 
   return (
@@ -322,10 +471,7 @@ export default function AdminDashboard() {
                 </button>
               ))}
             </nav>
-            <div className="mt-5 hidden rounded-lg bg-accent p-4 lg:block">
-              <p className="text-sm font-semibold">Admin access</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">This route requires an account with the admin role.</p>
-            </div>
+            
           </aside>
 
           <section className="min-w-0">
@@ -354,7 +500,7 @@ export default function AdminDashboard() {
                       ].map((item) => (
                         <div key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
                           <div><p className="font-medium">{item.name}</p><p className="text-xs capitalize text-muted-foreground">{item.kind} · {item.location}</p></div>
-                          <button onClick={() => updateStatus(item.kind, item.id, "Active")} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90"><Check size={14} /> Approve</button>
+                          <button disabled={saving} onClick={() => void updateStatus(item.kind, item.id, "Active")} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"><Check size={14} /> Approve</button>
                         </div>
                       ))}
                       {counts.pending === 0 && <p className="rounded-lg bg-accent p-4 text-sm text-muted-foreground">Nothing is waiting for review.</p>}
@@ -393,7 +539,7 @@ export default function AdminDashboard() {
                       <StatusBadge status={patient.status} />
                       <div className="flex flex-wrap gap-2">
                         <button onClick={() => setShowPatientDetails(patient)} className="rounded-md border border-border px-2.5 py-1.5 text-xs hover:bg-accent">Details</button>
-                        <StatusMenu status={patient.status} onSelect={(status) => updateStatus("patient", patient.id, status)} />
+                        <StatusMenu disabled={saving} status={patient.status} onSelect={(status) => void updateStatus("patient", patient.id, status)} />
                       </div>
                     </div>
                   ))}
@@ -403,7 +549,7 @@ export default function AdminDashboard() {
             )}
 
             {activeTab === "clinics" && (
-              <DirectoryHeader title="Clinics" description="Review clinic listings, contact details, and account status." search={search} onSearch={setSearch} statusFilter={statusFilter} onStatusFilter={setStatusFilter} action={<button onClick={() => setEditing({ type: "clinic" })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={16} /> Add clinic</button>}>
+              <DirectoryHeader title="Clinics" description="Review live clinic listings, contact details, and account status. Clinics register through the clinic signup flow." search={search} onSearch={setSearch} statusFilter={statusFilter} onStatusFilter={setStatusFilter}>
                 <div className="grid gap-4 xl:grid-cols-2">
                   {filteredClinics.map((clinic) => (
                     <article key={clinic.id} className="rounded-xl border border-border bg-card p-5">
@@ -418,7 +564,7 @@ export default function AdminDashboard() {
                         <p className="text-xs text-muted-foreground">{data.associations.filter((item) => item.clinicId === clinic.id).length} linked accommodations</p>
                         <div className="flex gap-2">
                           <button aria-label={`Edit ${clinic.name}`} onClick={() => setEditing({ type: "clinic", id: clinic.id })} className="rounded-md border border-border p-2 hover:bg-accent"><Pencil size={15} /></button>
-                          <StatusMenu status={clinic.status} onSelect={(status) => updateStatus("clinic", clinic.id, status)} />
+                          <StatusMenu disabled={saving} status={clinic.status} onSelect={(status) => void updateStatus("clinic", clinic.id, status)} />
                         </div>
                       </div>
                     </article>
@@ -429,7 +575,7 @@ export default function AdminDashboard() {
             )}
 
             {activeTab === "accommodations" && (
-              <DirectoryHeader title="Accommodations" description="Manage accommodation partners and their listing status." search={search} onSearch={setSearch} statusFilter={statusFilter} onStatusFilter={setStatusFilter} action={<button onClick={() => setEditing({ type: "accommodation" })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={16} /> Add accommodation</button>}>
+              <DirectoryHeader title="Accommodations" description="Manage live accommodation partner listings and their status. Partners register through accommodation signup." search={search} onSearch={setSearch} statusFilter={statusFilter} onStatusFilter={setStatusFilter}>
                 <div className="grid gap-4 xl:grid-cols-2">
                   {filteredAccommodations.map((accommodation) => (
                     <article key={accommodation.id} className="rounded-xl border border-border bg-card p-5">
@@ -444,7 +590,7 @@ export default function AdminDashboard() {
                         <p className="text-xs text-muted-foreground">{data.associations.filter((item) => item.accommodationId === accommodation.id).length} linked clinics</p>
                         <div className="flex gap-2">
                           <button aria-label={`Edit ${accommodation.name}`} onClick={() => setEditing({ type: "accommodation", id: accommodation.id })} className="rounded-md border border-border p-2 hover:bg-accent"><Pencil size={15} /></button>
-                          <StatusMenu status={accommodation.status} onSelect={(status) => updateStatus("accommodation", accommodation.id, status)} />
+                          <StatusMenu disabled={saving} status={accommodation.status} onSelect={(status) => void updateStatus("accommodation", accommodation.id, status)} />
                         </div>
                       </div>
                     </article>
@@ -476,7 +622,7 @@ export default function AdminDashboard() {
                         {data.accommodations.filter((item) => item.status === "Active").map((accommodation) => <option key={accommodation.id} value={accommodation.id}>{accommodation.name} — {accommodation.city}</option>)}
                       </select>
                     </label>
-                    <button onClick={addAssociation} className="mt-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={16} /> Associate</button>
+                    <button disabled={saving} onClick={() => void addAssociation()} className="mt-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"><Plus size={16} /> Associate</button>
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card p-5">
@@ -487,7 +633,7 @@ export default function AdminDashboard() {
                         <div><p className="text-xs text-muted-foreground">Clinic</p><p className="font-medium">{clinicName(association.clinicId)}</p></div>
                         <Link2 size={18} className="hidden text-muted-foreground md:block" />
                         <div><p className="text-xs text-muted-foreground">Accommodation</p><p className="font-medium">{accommodationName(association.accommodationId)}</p></div>
-                        <button onClick={() => persist({ ...data, associations: data.associations.filter((item) => item.clinicId !== association.clinicId || item.accommodationId !== association.accommodationId) }, "Partnership removed.")} className="rounded-md border border-border px-3 py-2 text-sm hover:border-error/40 hover:text-error">Remove</button>
+                        <button disabled={saving} onClick={() => void removeAssociation(association)} className="rounded-md border border-border px-3 py-2 text-sm hover:border-error/40 hover:text-error disabled:opacity-50">Remove</button>
                       </div>
                     ))}
                     {data.associations.length === 0 && <EmptyState text="No partnerships yet. Use the form above to associate a clinic and accommodation." />}
@@ -503,8 +649,10 @@ export default function AdminDashboard() {
         <EntityDialog
           type={editing.type}
           entity={editing.id ? editing.type === "clinic" ? data.clinics.find((item) => item.id === editing.id) : data.accommodations.find((item) => item.id === editing.id) : undefined}
+          cities={cities}
+          saving={saving}
           onClose={() => setEditing(null)}
-          onSave={(values) => saveEntity(editing.type, values, editing.id)}
+          onSave={(values) => editing.id ? void saveEntity(editing.type, values, editing.id) : undefined}
         />
       )}
       {showPatientDetails && (
@@ -537,10 +685,10 @@ function StatusBadge({ status }: { status: Status }) {
   return <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${badgeClass(status)}`}>{status}</span>;
 }
 
-function StatusMenu({ status, onSelect }: { status: Status; onSelect: (status: Status) => void }) {
+function StatusMenu({ status, onSelect, disabled = false }: { status: Status; onSelect: (status: Status) => void; disabled?: boolean }) {
   const nextStatus: Status = status === "Active" ? "Suspended" : "Active";
   return (
-    <button onClick={() => onSelect(nextStatus)} aria-label={`${status === "Active" ? "Suspend" : "Activate"} account`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs hover:bg-accent">
+    <button disabled={disabled} onClick={() => onSelect(nextStatus)} aria-label={`${status === "Active" ? "Suspend" : "Activate"} account`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs hover:bg-accent disabled:opacity-50">
       {status === "Active" ? "Suspend" : "Activate"}
     </button>
   );
@@ -596,66 +744,72 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   );
 }
 
-function EntityDialog({ type, entity, onClose, onSave }: {
+function EntityDialog({ type, entity, cities, saving, onClose, onSave }: {
   type: EntityType;
   entity?: Clinic | Accommodation;
+  cities: CityRow[];
+  saving: boolean;
   onClose: () => void;
-  onSave: (values: Omit<Clinic, "id"> | Omit<Accommodation, "id">) => void;
+  onSave: (values: ClinicEdit | AccommodationEdit) => void;
 }) {
   const isClinic = type === "clinic";
   const clinic = isClinic && entity ? entity as Clinic : undefined;
   const accommodation = !isClinic && entity ? entity as Accommodation : undefined;
   const [name, setName] = useState(clinic?.name ?? accommodation?.name ?? "");
-  const [email, setEmail] = useState(clinic?.email ?? accommodation?.email ?? "");
+  const [email, setEmail] = useState(clinic?.email ?? "");
   const [city, setCity] = useState(clinic?.city ?? accommodation?.city ?? "");
-  const [status, setStatus] = useState<Status>(entity?.status ?? "Pending");
-  const [specialties, setSpecialties] = useState(clinic?.specialties ?? "");
+  const [cityId, setCityId] = useState(clinic?.cityId ?? "");
   const [address, setAddress] = useState(accommodation?.address ?? "");
-  const [rooms, setRooms] = useState(accommodation?.rooms ?? 1);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isClinic) onSave({ name: name.trim(), email: email.trim(), city: city.trim(), specialties: specialties.trim(), status });
-    else onSave({ name: name.trim(), email: email.trim(), city: city.trim(), address: address.trim(), rooms, status });
+    if (isClinic) onSave({ name: name.trim(), email: email.trim(), cityId });
+    else onSave({ name: name.trim(), city: city.trim(), address: address.trim() });
   };
 
   return (
-    <Dialog title={`${entity ? "Edit" : "Add"} ${isClinic ? "clinic" : "accommodation"}`} onClose={onClose}>
+    <Dialog title={`Edit ${isClinic ? "clinic" : "accommodation"}`} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <FormField label={isClinic ? "Clinic name" : "Accommodation name"} value={name} onChange={setName} required />
-        <FormField label="Contact email" value={email} onChange={setEmail} type="email" required />
-        <FormField label="City" value={city} onChange={setCity} required />
-        {isClinic ? <FormField label="Specialties" value={specialties} onChange={setSpecialties} required /> : (
+        <FormField label={isClinic ? "Clinic name" : "Accommodation name"} value={name} onChange={setName} required disabled={saving} />
+        {isClinic ? (
           <>
-            <FormField label="Address" value={address} onChange={setAddress} required />
-            <FormField label="Room count" value={String(rooms)} onChange={(value) => setRooms(Math.max(0, Number(value)))} type="number" min="0" required />
+            <FormField label="Contact email" value={email} onChange={setEmail} type="email" required disabled={saving} />
+            <label className="block text-sm font-medium">City
+              <select required value={cityId} onChange={(event) => setCityId(event.target.value)} disabled={saving} className="mt-2 w-full rounded-lg border border-border bg-input-background px-3 py-3">
+                <option value="">Select a city</option>
+                {cities.map((item) => <option key={item.id} value={item.id}>{item.city}</option>)}
+              </select>
+            </label>
+            <p className="text-sm text-muted-foreground">Specialties are managed through the clinic’s procedure listings.</p>
+          </>
+        ) : (
+          <>
+            <FormField label="Contact email" value={email || "—"} onChange={() => {}} disabled />
+            <FormField label="City" value={city} onChange={setCity} required disabled={saving} />
+            <FormField label="Address" value={address} onChange={setAddress} required disabled={saving} />
           </>
         )}
-        <label className="block text-sm font-medium">Status
-          <select value={status} onChange={(event) => setStatus(event.target.value as Status)} className="mt-2 w-full rounded-lg border border-border bg-input-background px-3 py-3">
-            <option>Pending</option><option>Active</option><option>Suspended</option>
-          </select>
-        </label>
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2.5 text-sm hover:bg-accent">Cancel</button>
-          <button type="submit" className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90">Save</button>
+          <button type="submit" disabled={saving} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">{saving ? "Saving..." : "Save"}</button>
         </div>
       </form>
     </Dialog>
   );
 }
 
-function FormField({ label, value, onChange, required = false, type = "text", min }: {
+function FormField({ label, value, onChange, required = false, type = "text", min, disabled = false }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
   type?: string;
   min?: string;
+  disabled?: boolean;
 }) {
   return (
     <label className="block text-sm font-medium">{label}
-      <input type={type} min={min} required={required} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-lg border border-border bg-input-background px-3 py-3 outline-none focus:ring-2 focus:ring-ring" />
+      <input type={type} min={min} required={required} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)} className="mt-2 w-full rounded-lg border border-border bg-input-background px-3 py-3 outline-none focus:ring-2 focus:ring-ring disabled:bg-accent disabled:text-muted-foreground" />
     </label>
   );
 }

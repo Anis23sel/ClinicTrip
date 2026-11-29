@@ -5,24 +5,82 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import "flag-icons/css/flag-icons.min.css";
 import {
+  Activity,
+  BedDouble,
+  Building2,
+  Calendar,
+  CalendarDays,
+  ClipboardList,
   Menu,
   X,
-  Globe,
   ChevronDown,
   CircleUserRound,
   User as UserIcon,
   LogOut,
   Search,
   Bell,
-  MessageSquare,
-  LayoutDashboard,
-  Calendar,
-  ReceiptText,
   FileText,
   Heart,
+  Hotel,
+  Images,
+  Link2,
+  MessageSquare,
+  LayoutDashboard,
+  ReceiptText,
+  Stethoscope,
+  Users,
 } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 import type { User } from "@supabase/supabase-js";
+
+type DashboardRole = "patient" | "clinic" | "accommodation" | "admin";
+type DashboardMenuItem = {
+  tab: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+};
+
+const dashboardPaths: Record<DashboardRole, string> = {
+  patient: "/dashboard/patient",
+  clinic: "/dashboard/clinic",
+  accommodation: "/dashboard/accommodation",
+  admin: "/dashboard/admin",
+};
+
+const dashboardMenuItems: Record<DashboardRole, DashboardMenuItem[]> = {
+  patient: [
+    { tab: "overview", label: "Overview", icon: LayoutDashboard },
+    { tab: "consultations", label: "My Consultations", icon: Calendar },
+    { tab: "messages", label: "Messages", icon: MessageSquare },
+    { tab: "invoices", label: "Invoices", icon: ReceiptText },
+    { tab: "profile", label: "Profile", icon: UserIcon },
+    { tab: "documents", label: "Documents", icon: FileText },
+    { tab: "favorites", label: "Favorites", icon: Heart },
+  ],
+  clinic: [
+    { tab: "overview", label: "Overview", icon: LayoutDashboard },
+    { tab: "profile", label: "Clinic Profile", icon: Building2 },
+    { tab: "doctors", label: "Doctors", icon: Users },
+    { tab: "procedures", label: "Procedures", icon: Stethoscope },
+    { tab: "accommodations", label: "Accommodations", icon: Hotel },
+    { tab: "gallery", label: "Gallery", icon: Images },
+    { tab: "bookings", label: "Consultations", icon: CalendarDays },
+    { tab: "messages", label: "Messages", icon: MessageSquare },
+  ],
+  accommodation: [
+    { tab: "overview", label: "Overview", icon: LayoutDashboard },
+    { tab: "property", label: "Property profile", icon: Building2 },
+    { tab: "rooms", label: "Rooms & rates", icon: BedDouble },
+    { tab: "reservations", label: "Stay requests", icon: ClipboardList },
+  ],
+  admin: [
+    { tab: "overview", label: "Overview", icon: Activity },
+    { tab: "patients", label: "Patients", icon: Users },
+    { tab: "clinics", label: "Clinics", icon: Building2 },
+    { tab: "accommodations", label: "Accommodations", icon: Hotel },
+    { tab: "associations", label: "Clinic partnerships", icon: Link2 },
+  ],
+};
 
 type NotificationItem = {
   requestId: string;
@@ -49,6 +107,7 @@ export default function Navbar() {
 
   const [user, setUser] = useState<User | null>(null);
   const [dashboardPath, setDashboardPath] = useState<string | null>(null);
+  const [dashboardRole, setDashboardRole] = useState<DashboardRole | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -114,6 +173,8 @@ export default function Navbar() {
       if (authError || !user) {
         setUser(null);
         setDashboardPath(null);
+        setDashboardRole(null);
+        setNotifications([]);
         setLoadingUser(false);
         return;
       }
@@ -128,7 +189,8 @@ export default function Navbar() {
         .single();
 
       if (profile?.role === "patient") {
-        setDashboardPath("/dashboard/patient");
+        setDashboardRole("patient");
+        setDashboardPath(dashboardPaths.patient);
 
         const { data: patient } = await supabase
           .from("patients")
@@ -175,7 +237,8 @@ export default function Navbar() {
           }
         }
       } else if (profile?.role === "clinic") {
-        setDashboardPath("/dashboard/clinic");
+        setDashboardRole("clinic");
+        setDashboardPath(dashboardPaths.clinic);
 
         const { data: clinic } = await supabase
           .from("clinics")
@@ -224,7 +287,16 @@ export default function Navbar() {
           }
         }
       } else if (profile?.role === "admin") {
-        setDashboardPath("/dashboard/admin");
+        setDashboardRole("admin");
+        setDashboardPath(dashboardPaths.admin);
+      } else if (profile?.role === "accommodation") {
+        setDashboardRole("accommodation");
+        setDashboardPath(dashboardPaths.accommodation);
+        setNotifications([]);
+      } else {
+        setDashboardRole(null);
+        setDashboardPath(null);
+        setNotifications([]);
       }
 
       setLoadingUser(false);
@@ -255,6 +327,7 @@ export default function Navbar() {
       } else {
         setUser(null);
         setDashboardPath(null);
+        setDashboardRole(null);
         setNotifications([]);
       }
     });
@@ -284,6 +357,7 @@ export default function Navbar() {
     await supabase.auth.signOut();
     setUser(null);
     setDashboardPath(null);
+    setDashboardRole(null);
     setNotifications([]);
     setMobileMenuOpen(false);
     window.location.href = "/";
@@ -399,7 +473,7 @@ export default function Navbar() {
           </div>
 
           {/* Notifications Bell Dropdown */}
-          {user && dashboardPath && (
+          {user && dashboardPath && (dashboardRole === "patient" || dashboardRole === "clinic") && (
             <div ref={notificationMenuRef} className="relative">
               <button
                 onClick={() => {
@@ -501,67 +575,19 @@ export default function Navbar() {
                       <div className="my-1 h-px bg-border" />
 
                       {/* Dashboard Links */}
-                      {dashboardPath === "/dashboard/patient" && (
-                        <div className="space-y-1">
-                          <Link
-                            href={`${dashboardPath}?tab=overview`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <LayoutDashboard size={16} /> Overview
-                          </Link>
-                          <Link
-                            href={`${dashboardPath}?tab=consultations`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <Calendar size={16} /> My Consultations
-                          </Link>
-                          <Link
-                            href={`${dashboardPath}?tab=messages`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <MessageSquare size={16} /> Messages
-                          </Link>
-                          <Link
-                            href={`${dashboardPath}?tab=invoices`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <ReceiptText size={16} /> Invoices
-                          </Link>
-                          <Link
-                            href={`${dashboardPath}?tab=profile`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <UserIcon size={16} /> Profile
-                          </Link>
-                          <Link
-                            href={`${dashboardPath}?tab=documents`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <FileText size={16} /> Documents
-                          </Link>
-                          <Link
-                            href={`${dashboardPath}?tab=favorites`}
-                            onClick={() => setUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                          >
-                            <Heart size={16} /> Favorites
-                          </Link>
+                      {dashboardPath && dashboardRole && (
+                        <div className="max-h-80 space-y-1 overflow-y-auto">
+                          {dashboardMenuItems[dashboardRole].map(({ tab, label, icon: Icon }) => (
+                            <Link
+                              key={tab}
+                              href={`${dashboardPath}?tab=${tab}`}
+                              onClick={() => setUserMenuOpen(false)}
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
+                            >
+                              <Icon size={16} /> {label}
+                            </Link>
+                          ))}
                         </div>
-                      )}
-                      {dashboardPath && dashboardPath !== "/dashboard/patient" && (
-                        <Link
-                          href={dashboardPath}
-                          onClick={() => setUserMenuOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-accent"
-                        >
-                          <LayoutDashboard size={16} /> Dashboard
-                        </Link>
                       )}
 
                       <div className="my-1 h-px bg-border" />
@@ -613,20 +639,14 @@ export default function Navbar() {
             {!loadingUser && (user ? (
               <div className="space-y-2 border-t border-border pt-4">
                 <p className="truncate text-center text-sm font-semibold">{user.email}</p>
-                {dashboardPath === "/dashboard/patient" ? (
+                {dashboardPath && dashboardRole ? (
                   <div className="grid grid-cols-2 gap-2">
-                    {[
-                      ["overview", "Overview"], ["consultations", "My Consultations"],
-                      ["messages", "Messages"], ["invoices", "Invoices"],
-                      ["profile", "Profile"], ["documents", "Documents"], ["favorites", "Favorites"],
-                    ].map(([tab, label]) => (
+                    {dashboardMenuItems[dashboardRole].map(({ tab, label }) => (
                       <Link key={tab} href={`${dashboardPath}?tab=${tab}`} onClick={() => setMobileMenuOpen(false)} className="rounded-lg border border-border px-3 py-2 text-center text-sm hover:bg-accent">
                         {label}
                       </Link>
                     ))}
                   </div>
-                ) : dashboardPath ? (
-                  <Link href={dashboardPath} onClick={() => setMobileMenuOpen(false)} className="block rounded-lg border border-border px-3 py-2 text-center text-sm hover:bg-accent">Dashboard</Link>
                 ) : null}
                 <button onClick={handleSignOut} className="w-full rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50">Sign out</button>
               </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Building, Calendar, Home, Images, MessageSquare, Stethoscope, Users } from 'lucide-react';
 import { createClient } from '@/app/utils/supabase/client';
 import ClinicAccommodations from '../../components/dashboard/clinic/ClinicAccommodations';
@@ -67,10 +67,13 @@ const tabs = [
 ];
 
 function ClinicDashboardContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const searchParamsString = searchParams.toString();
+  const tabParam = searchParams.get("tab");
   const requestIdParam = searchParams.get("requestId");
 
-  const [activeTab, setActiveTab] = useState<Tab>(requestIdParam ? 'messages' : 'overview');
+  const activeTab = tabs.find(({ id }) => id === tabParam)?.id ?? (requestIdParam ? 'messages' : 'overview');
   const [selectedRequestIdFromBooking, setSelectedRequestIdFromBooking] = useState<string | null>(requestIdParam);
 
 
@@ -80,6 +83,12 @@ function ClinicDashboardContent() {
   const [bookings, setBookings] = useState<ClinicBookingRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const setActiveTab = (tab: Tab) => {
+    const params = new URLSearchParams(searchParamsString);
+    params.set("tab", tab);
+    router.replace(`/dashboard/clinic?${params.toString()}`, { scroll: false });
+  };
 
   const handleOpenMessages = (requestId: string) => {
     setSelectedRequestIdFromBooking(requestId);
