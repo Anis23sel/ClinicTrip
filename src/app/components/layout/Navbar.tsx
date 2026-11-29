@@ -375,15 +375,15 @@ export default function Navbar() {
         </div>
 
         {/* Navigation */}
-        <div className="hidden items-center gap-8 md:flex">
+        <div className="hidden items-center gap-6 md:flex lg:gap-8">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               aria-current={isActiveNavLink(link.href) ? "page" : undefined}
-              className={`text-sm text-foreground transition-colors hover:text-primary ${
+              className={`rounded-md px-2 py-2 text-base text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                 isActiveNavLink(link.href)
-                  ? "font-bold underline decoration-2 underline-offset-8"
+                  ? "font-semibold text-primary underline decoration-2 underline-offset-8"
                   : "font-medium"
               }`}
             >
@@ -539,12 +539,12 @@ export default function Navbar() {
             <>
               {!user ? (
                 <>
-                  <Link href="/login" className="text-sm text-foreground transition-colors hover:text-primary">
+                  <Link href="/login" className="text-base text-foreground transition-colors hover:text-primary">
                     Sign in
                   </Link>
                   <Link
                     href="/signup"
-                    className="rounded-lg border border-primary px-4 py-2 text-sm text-primary transition-all hover:bg-primary hover:text-primary-foreground"
+                    className="rounded-lg border border-primary px-4 py-2 text-base text-primary transition-all hover:bg-primary hover:text-primary-foreground"
                   >
                     Join us
                   </Link>
@@ -624,9 +624,9 @@ export default function Navbar() {
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 aria-current={isActiveNavLink(link.href) ? "page" : undefined}
-                className={`block py-2 text-foreground hover:text-primary ${
+                className={`block rounded-lg px-3 py-2.5 text-base text-foreground transition-colors duration-200 hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   isActiveNavLink(link.href)
-                    ? "font-bold underline decoration-2 underline-offset-4"
+                    ? "bg-accent font-semibold text-primary underline decoration-2 underline-offset-4"
                     : "font-medium"
                 }`}
               >
@@ -652,8 +652,8 @@ export default function Navbar() {
               </div>
             ) : !loadingUser ? (
               <div className="flex gap-3 border-t border-border pt-4">
-                <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="flex-1 py-2 text-center">Sign in</Link>
-                <Link href="/signup" onClick={() => setMobileMenuOpen(false)} className="flex-1 rounded-lg border border-primary px-4 py-2 text-center text-primary">Join us</Link>
+                <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="flex-1 py-2 text-center text-base text-foreground transition-colors hover:text-primary">Sign in</Link>
+                <Link href="/signup" onClick={() => setMobileMenuOpen(false)} className="flex-1 rounded-lg border border-primary px-4 py-2 text-center text-base text-primary transition-colors hover:bg-primary hover:text-primary-foreground">Join us</Link>
               </div>
             ) : null)}
           </div>

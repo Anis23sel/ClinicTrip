@@ -47,6 +47,14 @@ function formatRequestDate(
   ).toLocaleDateString()}`;
 }
 
+function getConsultationStatusPriority(request: RequestBooking) {
+  if (request.cancelledAt) return 4;
+  if (request.clinicDecision && request.patientDecision) return 0;
+  if (request.clinicDecision) return 1;
+  if (request.inquiryCompleted) return 2;
+  return 3;
+}
+
 interface PatientRequestsProps {
   onOpenMessages?: (requestId: string) => void;
   onViewDetails?: (requestId: string) => void;
@@ -238,8 +246,7 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
         // 7. BUILD REQUESTS
         // ============================================================
 
-        setRequests(
-          (requestRows || []).map((request) => {
+        const mappedRequests: RequestBooking[] = (requestRows || []).map((request) => {
             const clinic = clinics.get(
               String(request.id_clinic)
             );
@@ -337,8 +344,15 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
               cancelledBy: request.cancelled_by,
               clinicTripPaidAt: request.clinictrip_paid_at,
             };
-          })
+          });
+
+        // order requests by status priority (completed first, then clinic decision, then inquiry completed, then pending, then cancelled)
+        mappedRequests.sort(
+          (first, second) =>
+            getConsultationStatusPriority(first) -
+            getConsultationStatusPriority(second)
         );
+        setRequests(mappedRequests);
       } catch (loadError) {
         console.error(
           "Failed to load patient consultations:",

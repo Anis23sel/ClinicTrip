@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowUpRight, Mail, Phone, Send } from "lucide-react";
+import { Info } from "lucide-react";
 import {
-  CONTACT_TOPICS,
+  getContactTopics,
   type ContactSenderRole,
 } from "@/app/contact/contactTopics";
 
@@ -131,7 +132,8 @@ export default function ContactPage() {
     }
   }
 
-  const selectedTopic = CONTACT_TOPICS.find((topic) => topic.value === form.topic);
+  const availableTopics = getContactTopics(profileRole ?? "guest");
+  const selectedTopic = availableTopics.find((topic) => topic.value === form.topic);
 
   return (
     <section className="bg-background px-4 py-14 sm:py-20">
@@ -159,8 +161,8 @@ export default function ContactPage() {
               <h2 className="mt-4 text-3xl font-semibold leading-tight">
                 Let&apos;s make your next step clearer.
               </h2>
-              <p className="mt-4 max-w-sm leading-7 text-primary-foreground/80">
-                Questions about treatment, our partner clinics, or planning your stay?
+              <p className="mt-4 leading-7 text-primary-foreground/80">
+                Questions about our partner clinics or planning your stay?
                 We&apos;re happy to hear from you.
               </p>
 
@@ -309,6 +311,7 @@ export default function ContactPage() {
                     id="topic"
                     name="topic"
                     required
+                    disabled={profileLoading}
                     value={form.topic}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -322,12 +325,21 @@ export default function ContactPage() {
                     <option value="" disabled>
                       Choose a subject
                     </option>
-                    {CONTACT_TOPICS.map((topic) => (
+                    {availableTopics.map((topic) => (
                       <option key={topic.value} value={topic.value}>
                         {topic.label}
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="sm:col-span-2 flex items-center gap-3 rounded-xl border border-primary/15 bg-accent/60 px-4 py-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card text-primary shadow-sm">
+                    <Info size={14} aria-hidden="true" />
+                  </span>
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-semibold text-foreground">Medical questions?</span>{" "}
+                    Please contact your clinic directly.
+                  </p>
                 </div>
               </div>
 

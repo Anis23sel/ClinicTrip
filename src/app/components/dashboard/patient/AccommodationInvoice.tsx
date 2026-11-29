@@ -44,7 +44,7 @@ export default function AccommodationInvoice({ onProceed, onDownload }: Props) {
       {open && (
         <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
           <div className="flex justify-between gap-4 text-muted-foreground">
-            <span>Single room · 5 nights</span>
+            <span>Room · 5 nights</span>
             <span>€300.00</span>
           </div>
           <div className="flex justify-between gap-4 text-muted-foreground">

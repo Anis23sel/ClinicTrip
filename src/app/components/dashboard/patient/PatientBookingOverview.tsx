@@ -65,7 +65,7 @@ export default function PatientBookingOverview() {
           </div>
           <p className="font-medium">Partner Hotel Premium</p>
           <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <BedDouble size={15} /> Single room · 5 nights
+            <BedDouble size={15} /> Room · 5 nights
           </p>
           <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
             <Plane size={15} /> Airport transfer selected

@@ -101,7 +101,7 @@ function PatientDashboardContent() {
               &larr; Back to consultations
             </button>
             <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
-              <PatientRequestDetails requestId={detailsId} />
+              <PatientRequestDetails key={detailsId ?? "none"} requestId={detailsId} />
             </div>
           </div>
         )}

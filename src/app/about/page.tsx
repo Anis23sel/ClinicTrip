@@ -12,7 +12,6 @@ export default function AboutPage() {
       <Mission />
       <Values />
       <Story />
-      <Stats />
       <JoinCommunity />
     </>
   );

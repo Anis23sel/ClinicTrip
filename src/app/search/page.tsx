@@ -36,7 +36,7 @@ function SearchContent() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [showFilters, setShowFilters] = useState(true);
-  const [selectedBodyPart, setSelectedBodyPart] = useState<string | null>(null);
+  const [selectedBodyPart] = useState<string | null>(null);
   const [keyword, setKeyword] = useState("");
   const [city, setCity] = useState("");
   const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
@@ -53,10 +53,27 @@ function SearchContent() {
       setLoading(true);
       setLoadError("");
 
+      const loadProcedureRows = async () => {
+        const proceduresWithBodyPart = await supabase
+          .from("medical_procedure")
+          .select("id, name, category_id, body_part");
+
+        if (
+          !proceduresWithBodyPart.error ||
+          !/body_part|column/i.test(proceduresWithBodyPart.error.message)
+        ) {
+          return proceduresWithBodyPart;
+        }
+
+        return supabase
+          .from("medical_procedure")
+          .select("id, name, category_id");
+      };
+
       const [clinicsResult, citiesResult, proceduresResult, categoriesResult, domainsResult, clinicProceduresResult, doctorsResult, specialitiesResult, doctorProceduresResult, clinicImagesResult, reviewsResult] = await Promise.all([
         supabase.from("clinics").select("id, clinic_name, country, city_id"),
         supabase.from("cities").select("id, city"),
-        supabase.from("medical_procedure").select("id, name, category_id"),
+        loadProcedureRows(),
         supabase.from("medical_categories").select("id, name, domain_id"),
         supabase.from("medical_domains").select("id, name"),
         supabase.from("clinic_procedures").select("clinic_id, procedure_id, starting_price"),
@@ -222,7 +239,7 @@ function SearchContent() {
             name: procedure.name,
             price: prices.length ? Math.min(...prices) : 0,
             category: domain ? String(domain.id) : "",
-            group: domain?.name || category?.name || "Other",
+            bodyPart: procedure.body_part?.trim() || "Uncategorized",
           };
         });
 

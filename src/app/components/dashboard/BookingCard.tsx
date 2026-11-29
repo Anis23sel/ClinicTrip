@@ -75,22 +75,22 @@ const statusConfig: Record<
   }
 > = {
   confirmed: {
-    color: "bg-green-100 text-green-800",
+    color: "bg-primary text-primary-foreground",
     icon: <CheckCircle size={16} />,
   },
 
   pending: {
-    color: "bg-yellow-100 text-yellow-800",
+    color: "bg-accent text-muted-foreground",
     icon: <Clock size={16} />,
   },
 
   completed: {
-    color: "bg-blue-100 text-blue-800",
+    color: "bg-primary text-primary-foreground",
     icon: <CheckCircle size={16} />,
   },
 
   cancelled: {
-    color: "bg-red-100 text-red-800",
+    color: "bg-blush-terracotta/60 text-deep-clay-brown",
     icon: <XCircle size={16} />,
   },
 };
@@ -126,10 +126,6 @@ export default function BookingCard({
       distance: "5 min from clinic",
       roomTypes: [
         {
-          type: "Single Room",
-          price: 60,
-        },
-        {
           type: "Double Bed Room",
           price: 80,
         },
@@ -145,10 +141,6 @@ export default function BookingCard({
       name: "Partner Hotel Standard",
       distance: "10 min from clinic",
       roomTypes: [
-        {
-          type: "Single Room",
-          price: 40,
-        },
         {
           type: "Double Bed Room",
           price: 55,
@@ -276,7 +268,7 @@ export default function BookingCard({
   if (booking.cancelledAt) {
     return {
       label: "Cancelled",
-      color: "bg-red-100 text-red-800",
+      color: "bg-blush-terracotta/60 text-deep-clay-brown",
       icon: <XCircle size={16} />,
     };
   }
@@ -287,8 +279,7 @@ export default function BookingCard({
     ) {
       return {
         label: "Accepted",
-        color:
-          "bg-green-100 text-green-800",
+        color: "bg-primary text-primary-foreground",
         icon: <CheckCircle size={16} />,
       };
     }
@@ -296,8 +287,7 @@ export default function BookingCard({
     if (booking.clinicDecision) {
       return {
         label: "Clinic Accepted",
-        color:
-          "bg-blue-100 text-blue-800",
+        color: "bg-blush-terracotta/60 text-deep-clay-brown",
         icon: <CheckCircle size={16} />,
       };
     }
@@ -305,16 +295,14 @@ export default function BookingCard({
     if (booking.inquiryCompleted) {
       return {
         label: "In Progress",
-        color:
-          "bg-yellow-100 text-yellow-800",
+        color: "bg-blush-terracotta/35 text-burnt-sienna",
         icon: <Clock size={16} />,
       };
     }
 
     return {
       label: "Waiting for Inquiry",
-      color:
-        "bg-yellow-100 text-yellow-800",
+      color: "bg-accent text-muted-foreground",
       icon: <Clock size={16} />,
     };
   }
@@ -348,7 +336,7 @@ export default function BookingCard({
 
       {/* Card */}
 
-      <div className="bg-card rounded-lg border border-border p-6">
+      <div className="bg-card rounded-lg border border-border p-6 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
         {/* Header */}
 
         <div className="flex items-start justify-between mb-4">
@@ -514,7 +502,7 @@ export default function BookingCard({
             >
               {cancelling
                 ? "Cancelling..."
-                : "Cancel before payment"}
+                : "Cancel"}
             </button>
           )}
 

@@ -60,7 +60,7 @@ export function Status({
 }) {
   if (cancelledAt) {
     return (
-      <div className="flex items-center gap-2 rounded-full bg-red-100 px-3 py-1 text-sm text-red-800">
+      <div className="flex items-center gap-2 rounded-full bg-blush-terracotta/60 px-3 py-1 text-sm text-deep-clay-brown">
         <span aria-hidden="true">×</span>
         <span>Cancelled</span>
       </div>
@@ -68,12 +68,12 @@ export function Status({
   }
 
   return clinicDecision ? (
-    <div className="flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-sm text-green-800">
+    <div className="flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
       <span aria-hidden="true">&#10003;</span>
       <span>Validated</span>
     </div>
   ) : (
-    <div className="flex items-center gap-2 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-800">
+    <div className="flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm text-muted-foreground">
       <span aria-hidden="true">&#9679;</span>
       <span>Pending</span>
     </div>
