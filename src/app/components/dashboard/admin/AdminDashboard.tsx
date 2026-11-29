@@ -36,6 +36,7 @@ type Clinic = {
   profileId: string;
   name: string;
   email: string;
+  phone: string;
   city: string;
   cityId: string;
   specialties: string;
@@ -47,6 +48,7 @@ type Accommodation = {
   userId: string;
   name: string;
   email: string;
+  phone: string;
   city: string;
   address: string;
   rooms: number;
@@ -80,12 +82,12 @@ async function fetchAdminData(): Promise<{ data: AdminData; cities: CityRow[] }>
   const results = await Promise.all([
     supabase.from("profiles").select("id, user_id, role, account_status"),
     supabase.from("patients").select("id, profile_id, first_name, last_name, email, phone"),
-    supabase.from("clinics").select("id, profile_id, clinic_name, email, city_id, is_active"),
+    supabase.from("clinics").select("id, profile_id, clinic_name, email, phone, city_id, is_active"),
     supabase.from("cities").select("id, city").order("city"),
     supabase.from("clinic_procedures").select("clinic_id, procedure_id"),
     supabase.from("medical_procedure").select("id, name"),
     supabase.from("accommodations").select("id, name, city, address, is_active"),
-    supabase.from("accommodation_partners").select("user_id, accommodation_id, email"),
+    supabase.from("accommodation_partners").select("user_id, accommodation_id, email, phone"),
     supabase.from("accommodation_rooms").select("accommodation_id, available_rooms"),
     supabase.from("clinic_accommodations").select("clinic_id, accommodation_id"),
   ]);
@@ -142,6 +144,7 @@ async function fetchAdminData(): Promise<{ data: AdminData; cities: CityRow[] }>
         profileId: profile.id,
         name: clinic.clinic_name,
         email: clinic.email ?? "",
+        phone: clinic.phone ?? "",
         city: cityById.get(String(clinic.city_id)) ?? "Unknown city",
         cityId: String(clinic.city_id),
         specialties: [...(specialtiesByClinic.get(String(clinic.id)) ?? [])].join(", ") || "No specialties listed",
@@ -162,6 +165,7 @@ async function fetchAdminData(): Promise<{ data: AdminData; cities: CityRow[] }>
         userId: partner.user_id,
         name: accommodation.name,
         email: partner.email ?? "",
+        phone: partner.phone ?? "",
         city: accommodation.city,
         address: accommodation.address,
         rooms,
@@ -417,11 +421,11 @@ export default function AdminDashboard() {
   );
   const filteredClinics = data.clinics.filter((clinic) =>
     (statusFilter === "All" || clinic.status === statusFilter)
-    && `${clinic.name} ${clinic.email} ${clinic.city} ${clinic.id}`.toLowerCase().includes(search.toLowerCase()),
+    && `${clinic.name} ${clinic.email} ${clinic.phone} ${clinic.city} ${clinic.id}`.toLowerCase().includes(search.toLowerCase()),
   );
   const filteredAccommodations = data.accommodations.filter((accommodation) =>
     (statusFilter === "All" || accommodation.status === statusFilter)
-    && `${accommodation.name} ${accommodation.email} ${accommodation.city} ${accommodation.id}`.toLowerCase().includes(search.toLowerCase()),
+    && `${accommodation.name} ${accommodation.email} ${accommodation.phone} ${accommodation.city} ${accommodation.id}`.toLowerCase().includes(search.toLowerCase()),
   );
 
   const activeCount = (items: { status: Status }[]) => items.filter((item) => item.status === "Active").length;
@@ -533,7 +537,12 @@ export default function AdminDashboard() {
                   </div>
                   {filteredPatients.map((patient) => (
                     <div key={patient.id} className="grid gap-3 border-b border-border p-4 last:border-b-0 md:grid-cols-[1.4fr_1.5fr_1fr_125px_130px] md:items-center md:px-5">
-                      <div><p className="font-medium">{patient.name}</p><p className="text-xs text-muted-foreground">{patient.id} · {patient.phone}</p></div>
+                      <div>
+                        <p className="font-medium">{patient.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Phone Number: {patient.phone || "Not provided"}
+                        </p>
+                      </div>
                       <span className="break-all text-sm text-muted-foreground">{patient.email}</span>
                       <span className="text-sm text-muted-foreground">{patient.joined}</span>
                       <StatusBadge status={patient.status} />
@@ -554,7 +563,7 @@ export default function AdminDashboard() {
                   {filteredClinics.map((clinic) => (
                     <article key={clinic.id} className="rounded-xl border border-border bg-card p-5">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-accent p-2.5 text-primary"><Building2 size={20} /></div><div className="min-w-0"><h3 className="truncate font-semibold">{clinic.name}</h3><p className="text-xs text-muted-foreground">{clinic.id}</p></div></div>
+                        <div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-accent p-2.5 text-primary"><Building2 size={20} /></div><div className="min-w-0"><h3 className="truncate font-semibold">{clinic.name}</h3><p className="text-xs text-muted-foreground">Phone Number: {clinic.phone || "Not provided"}</p></div></div>
                         <StatusBadge status={clinic.status} />
                       </div>
                       <div className="mt-4 space-y-2 text-sm text-muted-foreground">
@@ -580,7 +589,7 @@ export default function AdminDashboard() {
                   {filteredAccommodations.map((accommodation) => (
                     <article key={accommodation.id} className="rounded-xl border border-border bg-card p-5">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-accent p-2.5 text-primary"><Hotel size={20} /></div><div className="min-w-0"><h3 className="truncate font-semibold">{accommodation.name}</h3><p className="text-xs text-muted-foreground">{accommodation.id}</p></div></div>
+                        <div className="flex min-w-0 items-center gap-3"><div className="rounded-lg bg-accent p-2.5 text-primary"><Hotel size={20} /></div><div className="min-w-0"><h3 className="truncate font-semibold">{accommodation.name}</h3><p className="text-xs text-muted-foreground">Phone Number: {accommodation.phone || "Not provided"}</p></div></div>
                         <StatusBadge status={accommodation.status} />
                       </div>
                       <div className="mt-4 space-y-2 text-sm text-muted-foreground">
@@ -661,7 +670,7 @@ export default function AdminDashboard() {
             <DetailRow label="Name" value={showPatientDetails.name} />
             <DetailRow label="Patient ID" value={showPatientDetails.id} />
             <DetailRow label="Email" value={showPatientDetails.email} />
-            <DetailRow label="Phone" value={showPatientDetails.phone} />
+            <DetailRow label="Phone Number" value={showPatientDetails.phone || "Not provided"} />
             <DetailRow label="Joined" value={showPatientDetails.joined} />
             <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-muted-foreground">Status</span><StatusBadge status={showPatientDetails.status} /></div>
           </div>
