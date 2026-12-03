@@ -41,7 +41,7 @@ function SearchContent() {
   const [city, setCity] = useState("");
   const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
   const [filters, setFilters] = useState({
-    priceRange: [0, 10000],
+    priceRange: [0, 50000],
     rating: 0,
     category: "",
     surgeryTypes: [] as string[],

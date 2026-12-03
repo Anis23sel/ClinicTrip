@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, Plane, Car, ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, Plus, X } from "lucide-react";
+import { MapPin, Plane, Car, BedDouble, ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, Plus, X } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/app/utils/supabase/client";
 import ClinicGallery, { type ClinicGalleryImage } from "@/app/components/clinic/ClinicGallery";
 import { Star } from "lucide-react";
 import FinalDateRangePicker from "@/app/components/dashboard/clinic/FinalDateRangePicker";
 
-type BookingTab = "clinic" | "accommodation" | "transfer";
+type BookingTab = "clinic" | "trip";
 
 type ClinicProcedure = {
   id: string;
@@ -141,6 +141,10 @@ export default function ClinicPage() {
         { type: "Double Bed Room", price: 55 },
       ],
     },
+  ];
+  const transferOptions = [
+    { type: "VIP Van", description: "Private airport and clinic transfers for up to 4 people.", price: 30 },
+    { type: "Executive Sedan", description: "Comfortable private transfers for up to 3 people.", price: 22 },
   ];
   const accommodationPhotoCount = 4;
 
@@ -768,23 +772,20 @@ export default function ClinicPage() {
 
               <div className="border-b border-border flex">
 
-                {(
-                  [
-                    "clinic",
-                    "accommodation",
-                    "transfer",
-                  ] as const
-                ).map((tab) => (
+                {([
+                  { id: "clinic", label: "Clinic" },
+                  { id: "trip", label: "Trip (Hotel & Transfer)" },
+                ] as const).map((tab) => (
                   <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
                     className={`flex-1 py-4 px-6 border-b-2 transition-colors capitalize font-semibold text-sm ${
-                      activeTab === tab
+                      activeTab === tab.id
                         ? "border-primary text-primary bg-soft-clay"
                         : "border-transparent text-muted-foreground hover:text-foreground hover:bg-accent/50"
                     }`}
                   >
-                    {tab}
+                    {tab.label}
                   </button>
                 ))}
 
@@ -1092,7 +1093,7 @@ export default function ClinicPage() {
                     ACCOMMODATION TAB
                 ================================================== */}
 
-                {activeTab === "accommodation" && (
+                {activeTab === "trip" && (
                   <div className="space-y-5">
 
                     <div>
@@ -1102,7 +1103,7 @@ export default function ClinicPage() {
                       </h3>
 
                       <p className="text-sm text-muted-foreground mt-1">
-                        Choose a partner hotel and room for your stay.
+                        Choose a partner hotel, room, and private transfer for your stay.
                       </p>
 
                     </div>
@@ -1159,9 +1160,10 @@ export default function ClinicPage() {
 
                           <div>
 
-                            <p className="text-sm font-medium mb-2">
-                              Room Type
-                            </p>
+                            <div className="mb-3 flex items-center gap-2">
+                              <BedDouble size={17} className="text-primary" aria-hidden="true" />
+                              <p className="text-sm text-muted-foreground">Hotel</p>
+                            </div>
 
                             <div className="grid sm:grid-cols-2 gap-2">
 
@@ -1190,9 +1192,7 @@ export default function ClinicPage() {
 
                           <div>
 
-                            <p className="text-sm font-medium mb-2">
-                              Meals
-                            </p>
+                            <p className="mb-2 text-sm text-muted-foreground">Meals</p>
 
                             <div className="space-y-2">
 
@@ -1222,6 +1222,29 @@ export default function ClinicPage() {
 
                         </div>
 
+                        <div className="mt-5 border-t border-border pt-5">
+                          <div className="mb-3 flex items-center gap-2">
+                            <Car size={17} className="text-primary" aria-hidden="true" />
+                            <p className="text-sm text-muted-foreground">Transfer</p>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {transferOptions.map((transfer) => (
+                              <div key={transfer.type} className="rounded-lg border-2 border-border p-3">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div>
+                                    <p className="text-sm font-medium">{transfer.type}</p>
+                                    <p className="mt-1 text-xs text-muted-foreground">{transfer.description}</p>
+                                  </div>
+                                  <Car size={18} className="shrink-0 text-primary" aria-hidden="true" />
+                                </div>
+                                <p className="mt-3 text-sm font-semibold text-primary">
+                                  ${transfer.price} <span className="font-normal text-muted-foreground">(per day)</span>
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
                       </div>
 
                     ))}
@@ -1233,7 +1256,7 @@ export default function ClinicPage() {
                     TRANSFER TAB
                 ================================================== */}
 
-                {activeTab === "transfer" && (
+                {false && (
                   <div className="space-y-5">
 
                     <div>

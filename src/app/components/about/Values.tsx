@@ -29,7 +29,7 @@ const values = [
 
 export default function Values() {
   return (
-    <section className="px-4 pb-16">
+    <section className="px-4 pt-16 pb-16">
       <div className="mx-auto max-w-7xl">
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
           {values.map((value) => {

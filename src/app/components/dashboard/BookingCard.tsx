@@ -268,7 +268,7 @@ export default function BookingCard({
   if (booking.cancelledAt) {
     return {
       label: "Cancelled",
-      color: "bg-blush-terracotta/60 text-deep-clay-brown",
+      color: "bg-accent text-muted-foreground",
       icon: <XCircle size={16} />,
     };
   }
@@ -278,7 +278,7 @@ export default function BookingCard({
       booking.patientDecision
     ) {
       return {
-        label: "Accepted",
+        label: "Confirmed",
         color: "bg-primary text-primary-foreground",
         icon: <CheckCircle size={16} />,
       };
@@ -286,7 +286,7 @@ export default function BookingCard({
 
     if (booking.clinicDecision) {
       return {
-        label: "Clinic Accepted",
+        label: "Confirmation required",
         color: "bg-blush-terracotta/60 text-deep-clay-brown",
         icon: <CheckCircle size={16} />,
       };
@@ -301,11 +301,16 @@ export default function BookingCard({
     }
 
     return {
-      label: "Waiting for Inquiry",
-      color: "bg-accent text-muted-foreground",
+      label: "Request submitted",
+      color: "bg-blush-terracotta/60 text-deep-clay-brown",
       icon: <Clock size={16} />,
     };
   }
+
+  const isConfirmed =
+    !booking.cancelledAt &&
+    booking.clinicDecision &&
+    patientDecision;
 
   const requestStatus =
     getRequestStatus({
@@ -336,7 +341,11 @@ export default function BookingCard({
 
       {/* Card */}
 
-      <div className="bg-card rounded-lg border border-border p-6 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
+      <div
+        className={`bg-card rounded-lg border p-6 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10 ${
+          isConfirmed ? "border-primary" : "border-border"
+        }`}
+      >
         {/* Header */}
 
         <div className="flex items-start justify-between mb-4">
@@ -440,9 +449,13 @@ export default function BookingCard({
                 onViewDetails(String(booking.id));
               }
             }}
-            className="px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+            className={`px-4 py-2 border rounded-lg transition-colors ${
+              isConfirmed
+                ? "border-primary bg-accent text-primary hover:bg-accent/80"
+                : "border-border hover:bg-accent"
+            }`}
           >
-            View Details
+            {isConfirmed ? "Finalize Booking" : "View Details"}
           </button>
 
           {!booking.cancelledAt && booking.status === "pending" &&

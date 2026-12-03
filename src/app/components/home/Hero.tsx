@@ -15,7 +15,7 @@ export default function Hero() {
           className="object-cover"
         />
         {/* Overlay */}
-        <div className="absolute inset-0 bg-primary/55" />
+        <div className="absolute inset-0 bg-primary/40" />
       </div>
 
       {/* Content */}

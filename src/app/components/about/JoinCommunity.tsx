@@ -17,7 +17,7 @@ export default async function JoinCommunity() {
       <div className="mx-auto max-w-7xl">
         <div className="rounded-lg bg-gradient-to-br from-primary to-primary/80 p-12 text-center text-primary-foreground">
           <h2 className="mb-4 text-3xl font-bold">
-            Join the Clinic Air Community
+            Join the Clinic Trip Community
           </h2>
 
           <p className="mx-auto mb-8 max-w-2xl text-xl text-primary-foreground/90">

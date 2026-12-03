@@ -101,6 +101,7 @@ export default function Navbar() {
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationMenuOpen, setNotificationMenuOpen] = useState(false);
+  const [hasScrolled, setHasScrolled] = useState(false);
 
   const [language, setLanguage] = useState("EN");
   const [currency, setCurrency] = useState("USD");
@@ -116,6 +117,14 @@ export default function Navbar() {
   const currencyMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleScroll = () => setHasScrolled(window.scrollY > 8);
+
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const languageOptions = {
     EN: { flag: "gb", label: "English" },
@@ -364,8 +373,8 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-border bg-card">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <nav className={`sticky top-0 z-50 border-b border-border bg-card transition-shadow duration-300 ${hasScrolled ? "shadow-lg shadow-black-cherry/10" : "shadow-none"}`}>
+      <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         
         {/* Logo */}
         <div className="flex items-center">
@@ -375,47 +384,48 @@ export default function Navbar() {
         </div>
 
         {/* Navigation */}
-        <div className="hidden items-center gap-6 md:flex lg:gap-8">
+        <div className="hidden items-center gap-3 md:flex lg:gap-5">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               aria-current={isActiveNavLink(link.href) ? "page" : undefined}
-              className={`rounded-md px-2 py-2 text-base text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+              className={`group relative rounded-xl px-4 py-3 text-lg text-foreground transition-all duration-200 hover:-translate-y-1 hover:bg-accent hover:text-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                 isActiveNavLink(link.href)
-                  ? "font-semibold text-primary underline decoration-2 underline-offset-8"
-                  : "font-medium"
+                  ? "font-bold text-primary"
+                  : "font-bold"
               }`}
             >
               {link.label}
+              <span className={`absolute inset-x-4 -bottom-0.5 h-0.5 origin-left rounded-full bg-primary transition-transform duration-200 ${isActiveNavLink(link.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
             </Link>
           ))}
 
           <Link
             href="/search"
-            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-base font-bold text-primary-foreground shadow-md transition-all duration-200 hover:-translate-y-1 hover:bg-foreground hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
-            <Search size={16} />
+            <Search size={19} strokeWidth={2.25} />
             <span>Search</span>
           </Link>
         </div>
 
         {/* Right: Language, Currency, Notifications, Profile */}
         <div className="hidden items-center gap-4 md:flex">
-          <div className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-1">
+          <div className="flex h-10 items-center gap-1 rounded-xl border border-border bg-card px-1 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
             
             {/* Language Selector */}
             <div ref={languageMenuRef} className="relative hidden h-full md:flex items-center">
               <button
                 onClick={() => setLanguageMenuOpen((prev) => !prev)}
-                className="flex h-full items-center gap-2 rounded-md px-2.5 transition hover:bg-accent focus:outline-none"
+                className="flex h-full items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-primary hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               >
                 <span
                   className={`fi fi-${
                     languageOptions[language as keyof typeof languageOptions].flag
                   }`}
                 />
-                <ChevronDown size={16} />
+                <ChevronDown size={16} strokeWidth={2} />
               </button>
 
               {languageMenuOpen && (
@@ -445,12 +455,12 @@ export default function Navbar() {
                   setLanguageMenuOpen(false);
                   setNotificationMenuOpen(false);
                 }}
-                className="flex h-full w-16 items-center justify-center gap-2 rounded-md px-2.5 transition hover:bg-accent focus:outline-none"
+                className="flex h-full w-16 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-primary hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               >
                 <span className="text-sm font-medium">
                   {currencyOptions[currency as keyof typeof currencyOptions].symbol}
                 </span>
-                <ChevronDown size={16} />
+                <ChevronDown size={16} strokeWidth={2} />
               </button>
 
               {currencyMenuOpen && (
@@ -482,10 +492,10 @@ export default function Navbar() {
                   setCurrencyMenuOpen(false);
                   setUserMenuOpen(false);
                 }}
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:bg-accent focus:outline-none"
+                className="group relative flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition-all duration-200 hover:-translate-y-1 hover:scale-105 hover:border-primary hover:bg-accent hover:text-primary hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary/30"
                 title="Notifications"
               >
-                <Bell size={18} className="text-foreground" />
+                <Bell size={18} strokeWidth={2} className="text-foreground transition-transform duration-200 group-hover:rotate-[-8deg]" />
                 {notifications.length > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
                     {notifications.length}
@@ -558,11 +568,11 @@ export default function Navbar() {
                       setCurrencyMenuOpen(false);
                       setNotificationMenuOpen(false);
                     }}
-                    className="flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-foreground transition hover:bg-accent focus:outline-none"
+                    className="group flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary hover:bg-accent hover:text-primary hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary/30"
                     title="User account"
                   >
-                    <CircleUserRound size={22} strokeWidth={1.7} className="text-primary" />
-                    <ChevronDown size={16} className="text-muted-foreground" />
+                    <CircleUserRound size={22} strokeWidth={1.8} className="text-primary transition-transform duration-200 group-hover:scale-110" />
+                    <ChevronDown size={16} strokeWidth={2} className="text-muted-foreground transition-transform duration-200 group-hover:translate-y-0.5" />
                   </button>
 
                   {userMenuOpen && (
@@ -624,17 +634,18 @@ export default function Navbar() {
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 aria-current={isActiveNavLink(link.href) ? "page" : undefined}
-                className={`block rounded-lg px-3 py-2.5 text-base text-foreground transition-colors duration-200 hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`group relative block rounded-xl px-4 py-3 text-lg text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-primary hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   isActiveNavLink(link.href)
-                    ? "bg-accent font-semibold text-primary underline decoration-2 underline-offset-4"
-                    : "font-medium"
+                    ? "bg-accent font-bold text-primary"
+                    : "font-bold"
                 }`}
               >
                 {link.label}
+                <span className={`absolute inset-x-4 bottom-1 h-0.5 origin-left rounded-full bg-primary transition-transform duration-200 ${isActiveNavLink(link.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
               </Link>
             ))}
-            <Link href="/search" onClick={() => setMobileMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 font-medium text-primary-foreground">
-              <Search size={16} /> Search
+            <Link href="/search" onClick={() => setMobileMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-bold text-primary-foreground shadow-md transition-all hover:bg-foreground hover:shadow-lg">
+              <Search size={19} strokeWidth={2.25} /> Search
             </Link>
             {!loadingUser && (user ? (
               <div className="space-y-2 border-t border-border pt-4">

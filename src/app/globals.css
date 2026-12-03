@@ -2,11 +2,11 @@
 
 :root {
   /* Brand palette */
-  --soft-clay: #F2E3D5;
-  --blush-terracotta: #E4B7A1;
-  --classic-terracotta: #C76A4A;
-  --burnt-sienna: #A85438;
-  --deep-clay-brown: #5E3A2A;
+  --soft-clay: #E7DFDA;
+  --blush-terracotta: #D6C6B8;
+  --classic-terracotta: #B0A7A2;
+  --burnt-sienna: #3D1E26;
+  --deep-clay-brown: #3A101C;
 
   /* Base */
   --background: color-mix(in srgb, var(--soft-clay) 20%, white);
@@ -84,6 +84,16 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  input[type="button"]:not(:disabled),
+  input[type="submit"]:not(:disabled),
+  input[type="reset"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 .payment-verification-scroll {

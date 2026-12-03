@@ -161,7 +161,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               startDate: r.start_date || "Not specified",
               endDate: r.end_date || "Not specified",
               price: r.price !== null ? Number(r.price) : null,
-              status: r.clinic_decision && r.patient_decision ? "Accepted" : "Pending",
+              status: r.clinic_decision && r.patient_decision ? "Confirmed" : "Pending",
               doctor: "Assigned Doctor",
               hasUnread: unreadRequestIds.has(r.id),
               lastMessageAt: latestTime,

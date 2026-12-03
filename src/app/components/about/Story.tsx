@@ -1,6 +1,6 @@
 export default function Story() {
   return (
-    <section className="px-4 pb-16">
+    <section className="px-4 pt-16 pb-16">
       <div className="mx-auto max-w-7xl">
         <div className="rounded-lg border border-border bg-card p-8">
           <h2 className="mb-6 text-center text-3xl font-bold">

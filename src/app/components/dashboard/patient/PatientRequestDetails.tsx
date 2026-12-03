@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
-import { BedDouble, CalendarDays, Car, Check, CircleHelp, Clock3, Image as ImageIcon, MapPin, Stethoscope, X } from "lucide-react";
+import { BriefcaseBusiness, BedDouble, CalendarDays, Car, Check, CircleHelp, Clock3, Image as ImageIcon, MapPin, Stethoscope, X } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 
 type RequestDetails = {
@@ -91,8 +91,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const [accommodationError, setAccommodationError] = useState("");
   const [accommodationNotNeeded, setAccommodationNotNeeded] = useState(true);
   const [checkOutByRequest, setCheckOutByRequest] = useState<Record<string, string>>({});
-  const [transferChoice, setTransferChoice] = useState<"needed" | "not_needed">("not_needed");
-  const [vipPackSelected, setVipPackSelected] = useState(false);
+  const [transferChoice, setTransferChoice] = useState<"needed" | "not_needed" | null>(null);
   const [paymentVerificationOpen, setPaymentVerificationOpen] = useState(false);
   const [paymentNotice, setPaymentNotice] = useState("");
   const [verification, setVerification] = useState<PaymentVerification>({
@@ -268,11 +267,11 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const extraNights = Math.max(0, nights - minimumNights);
   const checkOutDate = selectedCheckOutDate;
   const accommodationTotal = accommodation ? accommodation.price * nights : 0;
+  const transferUnitPrice = 80;
   const clinicTripFee = 120;
-  const vipPackOnlineAmount = 200;
-  const vipHotelRemaining = 750;
-  const vipPackTotal = vipPackOnlineAmount + vipHotelRemaining;
   const transferSelected = transferChoice === "needed";
+  const transferTotal = transferSelected ? transferUnitPrice * nights : 0;
+  const hotelPaymentTotal = accommodationTotal + transferTotal;
   const bookingAccepted = details.clinicApproved && details.patientAccepted && !details.cancelledAt;
   const lockedOptionsMessage = details.cancelledAt
     ? "Consultation cancelled"
@@ -284,16 +283,10 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     : details.clinicApproved && !details.patientAccepted
       ? "Accept the clinic's proposal to unlock payment and add-ons."
       : "Payment and add-ons are available once the consultation is accepted.";
-  const clinicPaymentAtClinic =
-    details.price === null || !bookingAccepted
-      ? null
-      : vipPackSelected
-        ? details.price
-        : Math.max(0, details.price - clinicTripFee) + accommodationTotal + (transferSelected ? 80 : 0);
+  const clinicPaymentAtClinic = details.price === null || !bookingAccepted ? null : details.price;
   const money = (value: number, currency = "USD") => new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
   const optionalLocked = !bookingAccepted;
   const paymentVerificationInputClass = "mt-1 w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-  const payNowAmount = vipPackSelected ? vipPackOnlineAmount : clinicTripFee;
 
   return (
     <section aria-labelledby="request-details-heading" className="space-y-6">
@@ -328,7 +321,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         </article>
 
         <article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
-          <div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-primary/10 p-2 text-primary"><BedDouble size={20} /></span><div><h3 className="text-lg font-semibold">Accommodation</h3><p className="text-sm text-muted-foreground">Choose a partner hotel</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-primary/10 p-2 text-primary"><BriefcaseBusiness size={20} /></span><div><h3 className="text-lg font-semibold">Trip (Hotel &amp; Transfer)</h3><p className="text-sm text-muted-foreground">Choose your hotel and transfer separately</p></div></div>
           <div className="space-y-3">
             {accommodationsLoading && <p className="py-3 text-sm text-muted-foreground">Loading available accommodations...</p>}
             {accommodationError && <p role="alert" className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{accommodationError}</p>}
@@ -338,9 +331,10 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
             {accommodationOptions.map((option) => (
               <div
                 key={option.id}
-                className={`flex items-center gap-3 rounded-xl border p-3 transition-all sm:gap-4 sm:p-4 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary bg-soft-clay" : "border-border bg-card hover:border-primary/50"}`}
+                className={`rounded-xl border p-3 transition-all sm:p-4 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary " : "border-border bg-card hover:border-primary/50"}`}
               >
-                <button
+                <div className={`flex items-center gap-3 rounded-lg border p-3 transition-all sm:gap-4 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary bg-soft-clay" : "border-border bg-background"}`}>
+                  <button
                   type="button"
                   aria-label={`Preview photo for ${option.name}`}
                   onClick={() => setPreviewAccommodation(option)}
@@ -353,9 +347,9 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                   aria-pressed={!accommodationNotNeeded && accommodationId === option.id}
                   disabled={!hasConfirmedInterval || accommodationsLoading}
                   onClick={() => {
-                    setVipPackSelected(false);
                     setAccommodationNotNeeded(false);
                     setAccommodationId(option.id);
+                    setTransferChoice(null);
                   }}
                   className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:cursor-not-allowed disabled:opacity-50 sm:gap-4"
                 >
@@ -365,7 +359,48 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                     <span className="mt-1 block text-xs text-muted-foreground">{option.detail}</span>
                     <span className="mt-3 block font-semibold text-primary">{money(option.price)} / night</span>
                   </span>
-                </button>
+                  </button>
+                </div>
+                <div className={`mt-5 border-t border-border pt-5 ${!accommodationNotNeeded && accommodationId === option.id ? "" : "opacity-60"}`}>
+                  <div className="mb-3 flex items-center gap-2">
+                    <Car size={18} className="text-primary" aria-hidden="true" />
+                    <div>
+                      <p className="text-sm font-semibold">Transfer</p>
+                      <p className="text-xs text-muted-foreground">Airport and clinic rides</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-pressed={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "needed"}
+                    disabled={accommodationNotNeeded || accommodationId !== option.id}
+                    onClick={() => setTransferChoice("needed")}
+                    className={`w-full rounded-lg border p-3 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:hover:border-border ${!accommodationNotNeeded && accommodationId === option.id && transferChoice === "needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
+                  >
+                    <span className="flex items-start gap-3">
+                      <span className="mt-1"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "needed"} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold">Complete transfer package</span>
+                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">Round-trip airport pickup and daily hotel to clinic rides.</span>
+                        <span className="mt-2 block text-sm font-bold text-primary">{money(80)} / night</span>
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "not_needed"}
+                    disabled={accommodationNotNeeded || accommodationId !== option.id}
+                    onClick={() => setTransferChoice("not_needed")}
+                    className={`mt-2 w-full rounded-lg border p-3 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:hover:border-border ${!accommodationNotNeeded && accommodationId === option.id && transferChoice === "not_needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
+                  >
+                    <span className="flex items-start gap-3">
+                      <span className="mt-1"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "not_needed"} /></span>
+                      <span>
+                        <span className="block text-sm font-semibold">Clinic transfers not needed</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">I will arrange my own airport and clinic transportation.</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
               </div>
             ))}
             <button
@@ -373,7 +408,6 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
               aria-pressed={accommodationNotNeeded}
               disabled={!hasConfirmedInterval}
               onClick={() => {
-                setVipPackSelected(false);
                 setAccommodationNotNeeded(true);
                 setAccommodationId("");
               }}
@@ -432,128 +466,6 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           {optionalLocked && <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center"><p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">{lockedOptionsMessage}</p></div>}
         </article>
 
-
-<article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
-  <div className="mb-5 flex items-center gap-3">
-    <span className="rounded-lg bg-primary/10 p-2 text-primary">
-      <Car size={20} />
-    </span>
-    <div>
-      <h3 className="text-lg font-semibold">Transfer</h3>
-      <p className="text-sm text-muted-foreground">Airport and clinic rides</p>
-    </div>
-  </div>
-
-  <div className="space-y-3">
-    <button
-      type="button"
-      aria-pressed={transferChoice === "needed"}
-      onClick={() => {
-        setVipPackSelected(false);
-        setTransferChoice("needed");
-      }}
-      className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 ${transferChoice === "needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
-    >
-      <span className="flex items-start gap-4">
-        <span className="mt-1"><SelectionRadio selected={transferChoice === "needed"} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Complete transfer package</span>
-          <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-            Round-trip airport pickup and daily hotel to clinic rides.
-          </span>
-          <span className="mt-3 block text-lg font-bold text-primary">
-            {money(80)} total
-          </span>
-        </span>
-      </span>
-    </button>
-
-    <button
-      type="button"
-      aria-pressed={transferChoice === "not_needed"}
-      onClick={() => {
-        setVipPackSelected(false);
-        setTransferChoice("not_needed");
-      }}
-      className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 ${transferChoice === "not_needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
-    >
-      <span className="flex items-start gap-4">
-        <span className="mt-1"><SelectionRadio selected={transferChoice === "not_needed"} /></span>
-        <span>
-          <span className="block font-semibold">Clinic transfers not needed</span>
-          <span className="mt-1 block text-xs text-muted-foreground">
-            I will arrange my own airport and clinic transportation.
-          </span>
-        </span>
-      </span>
-    </button>
-  </div>
-
-  {optionalLocked && (
-    <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center">
-      <p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">
-        {lockedOptionsMessage}
-      </p>
-    </div>
-  )}
-</article>
-
-<article className={`relative ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
-<button
-  type="button"
-  aria-pressed={vipPackSelected}
-  disabled={optionalLocked}
-  onClick={() => {
-    setVipPackSelected(true);
-    setAccommodationNotNeeded(true);
-    setAccommodationId("");
-    setTransferChoice("not_needed");
-  }}
-  className={`w-full rounded-xl border p-5 text-left shadow-sm transition-all hover:shadow-md disabled:cursor-not-allowed ${vipPackSelected ? "border-2 border-primary bg-soft-clay" : "border-border bg-card hover:border-primary/50"}`}
->
-  <span className="flex items-start justify-between gap-4">
-    <span className="flex min-w-0 items-start gap-4">
-      <span className="mt-1"><SelectionRadio selected={vipPackSelected} /></span>
-      <span>
-        <span className="block text-lg font-bold">VIP Pack</span>
-        <span className="mt-1 block text-sm text-muted-foreground">Private care coordination and travel support.</span>
-      </span>
-    </span>
-    <span className="shrink-0 text-lg font-bold text-primary">{money(vipPackTotal)}</span>
-  </span>
-
-  <span className="mt-4 block text-sm leading-6 text-muted-foreground">
-    This guarantees your file, private mobility, and on-site coordination without paying the hotel or clinic upfront:
-  </span>
-
-  <span className="mt-4 grid gap-4 border-t border-primary/15 pt-4 sm:grid-cols-2">
-    <span className="text-sm leading-5">
-      <span className="block font-semibold">Medical Appointments &amp; Procedure Scheduling</span>
-      <span className="mt-1 block text-muted-foreground"> Coordination of your pre-operative consultation, procedure date, and post-op check-up slots with the selected certified clinic.</span>
-    </span>
-    <span className="text-sm leading-5">
-      <span className="block font-semibold">Private Airport &amp; Clinic Transfers</span>
-      <span className="mt-1 block text-muted-foreground">Personal airport welcome with flight-delay tracking and private comfort-van transfers between the airport, partner hotel, and clinic.</span>
-    </span>
-    <span className="text-sm leading-5">
-      <span className="block font-semibold">Partner Hotel Rate Guarantee</span>
-      <span className="mt-1 block text-muted-foreground">Secure the negotiated $750 partner-hotel rate, including daily healthy breakfast, a King Size bed, pre-operative spa access, and priority early check-in or late check-out, without paying the hotel upfront.</span>
-    </span>
-    <span className="text-sm leading-5">
-      <span className="block font-semibold">7/7 Dedicated Concierge Support</span>
-      <span className="mt-1 block text-muted-foreground">A dedicated WhatsApp coordinator, a local SIM or eSIM on arrival, and pharmacy prescription delivery to your hotel.</span>
-    </span>
-  </span>
-</button>
-{optionalLocked && (
-  <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-background/20 p-5 text-center">
-    <p className="rounded-lg bg-card/95 px-4 py-3 text-sm font-medium shadow">
-      {lockedOptionsMessage}
-    </p>
-  </div>
-)}
-</article>
-
       </div>
         </div>
 
@@ -607,7 +519,20 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     {transferSelected && (
       <div className="flex justify-between gap-4 border-b border-border pb-4 text-sm">
         <span className="font-medium">Transfer package</span>
-        <span className="font-semibold">{money(80)}</span>
+        <span className="font-semibold">{money(transferUnitPrice)} / night</span>
+      </div>
+    )}
+
+    {hotelPaymentTotal > 0 && (
+      <div className="flex items-start justify-between gap-4 border-b border-border pb-4 text-sm">
+        <span>
+          <span className="block font-semibold">Total to pay at hotel</span>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            ({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}
+            {transferSelected ? ` + ${money(transferUnitPrice)} × ${nights} transfer days` : ""})
+          </span>
+        </span>
+        <span className="font-bold text-primary">{money(hotelPaymentTotal)}</span>
       </div>
     )}
 
@@ -626,13 +551,9 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         <p className="text-xs text-muted-foreground">
           {!bookingAccepted
             ? paymentLockMessage
-            : vipPackSelected
-              ? details.price === null
-                ? "Procedure price pending; the VIP Pack is paid separately."
-                : `Procedure ${money(details.price)} payable at the clinic. The VIP Pack is paid separately.`
-              : details.price === null
-                ? "Processing fee deduction pending"
-                : `Procedure ${money(details.price)} - processing fee ${money(clinicTripFee)}${accommodationTotal > 0 || transferSelected ? " + selected extras" : ""}`}
+            : details.price === null
+              ? "Clinic price pending"
+              : "Clinic treatment price only — hotel and transfer are paid separately."}
         </p>
       </div>
       <span className="text-sm font-semibold text-muted-foreground">
@@ -640,30 +561,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       </span>
     </div>
 
-    {bookingAccepted && vipPackSelected && (
-      <div className="space-y-4 border-b border-border pb-4 text-sm">
-        <div className="flex items-center justify-between gap-3">
-          <span className="font-semibold">VIP Pack</span>
-          <span className="font-semibold">{money(vipPackTotal)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
-          <span>
-            <span className="block text-base font-bold">Pay now online</span>
-            <span className="text-xs text-muted-foreground">Refundable until 48h before arrival.</span>
-          </span>
-          <span className="shrink-0 text-2xl font-extrabold text-primary">{money(vipPackOnlineAmount)}</span>
-        </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-          <span>
-            <span className="block text-sm font-semibold text-muted-foreground">Pay at the hotel</span>
-            <span className="text-xs text-muted-foreground">Remaining balance</span>
-          </span>
-          <span className="shrink-0 text-sm font-semibold text-muted-foreground">{money(vipHotelRemaining)}</span>
-        </div>
-      </div>
-    )}
-
-    {bookingAccepted && !vipPackSelected && (
+    {bookingAccepted && (
       <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
         <span>
           <span className="block text-base font-bold">
@@ -686,7 +584,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         setPaymentNotice("");
         setPaymentVerificationOpen(true);
       }}
-      className="w-full rounded-xl bg-orange-500 px-5 py-4 text-base font-bold text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
+      className="w-full rounded-xl bg-deep-clay-brown px-5 py-4 text-base font-bold text-white shadow-md shadow-deep-clay-brown/25 transition-all duration-200 hover:-translate-y-1 hover:bg-burnt-sienna hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-clay-brown focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:translate-y-0"
     >
       Reserve
     </button>
@@ -852,18 +750,8 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
 
         <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
           <h3 className="font-semibold">Payment summary</h3>
-          {vipPackSelected ? (
-            <>
-              <div className="flex justify-between gap-4 text-sm"><span>Pay now online · VIP Pack</span><strong>{money(payNowAmount)}</strong></div>
-              <div className="flex justify-between gap-4 text-sm text-muted-foreground"><span>Pay at the hotel</span><span>{money(vipHotelRemaining)} remaining</span></div>
-              <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Procedure payment at clinic</span><span>{details.price === null ? "Pending" : money(details.price)}</span></div>
-            </>
-          ) : (
-            <>
-              <div className="flex justify-between gap-4 text-sm"><span>Pay now online · Coordination fee</span><strong>{money(payNowAmount)}</strong></div>
-              <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Payment at clinic, including selected extras</span><span>{clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}</span></div>
-            </>
-          )}
+          <div className="flex justify-between gap-4 text-sm"><span>Pay now online · Coordination fee</span><strong>{money(clinicTripFee)}</strong></div>
+          <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Payment at clinic (clinic treatment only)</span><span>{clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}</span></div>
         </div>
 
         {paymentNotice && <p role="status" className="rounded-lg bg-accent px-3 py-2 text-sm text-foreground">{paymentNotice}</p>}

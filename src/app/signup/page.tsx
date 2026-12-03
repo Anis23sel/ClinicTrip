@@ -167,7 +167,7 @@ export default function Signup() {
           </h2>
 
           <p className="mt-2 text-muted-foreground">
-            Join the Clinic Air community
+            Join the Clinic Trip community
           </p>
         </div>
 

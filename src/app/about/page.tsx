@@ -9,9 +9,9 @@ export default function AboutPage() {
   return (
     <>
       <AboutHero />
+      <Story />
       <Mission />
       <Values />
-      <Story />
       <JoinCommunity />
     </>
   );
