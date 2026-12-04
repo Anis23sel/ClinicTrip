@@ -1310,7 +1310,7 @@ export default function ClinicPage() {
                                   <Car size={18} className="shrink-0 text-primary" aria-hidden="true" />
                                 </div>
                                 <p className="mt-3 text-sm font-semibold text-primary">
-                                  ${transfer.price} <span className="font-normal text-muted-foreground">(per day)</span>
+                                  ${transfer.price}/day
                                 </p>
                               </div>
                             ))}

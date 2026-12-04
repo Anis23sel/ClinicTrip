@@ -71,6 +71,7 @@ const dashboardMenuItems: Record<DashboardRole, DashboardMenuItem[]> = {
     { tab: "overview", label: "Overview", icon: LayoutDashboard },
     { tab: "property", label: "Property profile", icon: Building2 },
     { tab: "rooms", label: "Rooms & rates", icon: BedDouble },
+    { tab: "gallery", label: "Gallery", icon: Images },
     { tab: "reservations", label: "Stay requests", icon: ClipboardList },
   ],
   admin: [

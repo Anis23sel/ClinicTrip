@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardList,
   DoorOpen,
+  Images,
   LogOut,
   MapPin,
   Pencil,
@@ -19,13 +20,15 @@ import {
 } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 import type { AccommodationAccount, AccommodationRoom } from "@/app/components/accommodation/types";
+import AccommodationGalleryManager from "@/app/components/accommodation/AccommodationGalleryManager";
 
-type Tab = "overview" | "property" | "rooms" | "reservations";
+type Tab = "overview" | "property" | "rooms" | "gallery" | "reservations";
 
 const tabs: { id: Tab; label: string; icon: typeof Building2 }[] = [
   { id: "overview", label: "Overview", icon: Building2 },
   { id: "property", label: "Property profile", icon: MapPin },
   { id: "rooms", label: "Rooms & rates", icon: BedDouble },
+  { id: "gallery", label: "Gallery", icon: Images },
   { id: "reservations", label: "Stay requests", icon: ClipboardList },
 ];
 
@@ -415,6 +418,10 @@ export default function AccommodationDashboard() {
                 {rooms.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Add at least one room type with availability to show your property to patients.</p>}
                 <button onClick={() => void addRoom()} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-accent"><Plus size={16} /> Add room type</button>
               </div>
+            )}
+
+            {activeTab === "gallery" && (
+              <AccommodationGalleryManager accommodationId={account.id} />
             )}
 
             {activeTab === "reservations" && (
