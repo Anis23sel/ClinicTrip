@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness, BedDouble, CalendarDays, Car, Check, CircleHelp, Clock3, Image as ImageIcon, MapPin, Stethoscope, X } from "lucide-react";
+import { Plane, BedDouble, CalendarCheck2, CalendarDays, Car, Check, CircleHelp, Clock3, Image as ImageIcon, MapPin, ShieldCheck, Stethoscope, X } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 
 type RequestDetails = {
@@ -270,7 +270,8 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const transferUnitPrice = 80;
   const clinicTripFee = 120;
   const transferSelected = transferChoice === "needed";
-  const transferTotal = transferSelected ? transferUnitPrice * nights : 0;
+  const transferDays = nights + 1;
+  const transferTotal = transferSelected ? transferUnitPrice * transferDays : 0;
   const hotelPaymentTotal = accommodationTotal + transferTotal;
   const bookingAccepted = details.clinicApproved && details.patientAccepted && !details.cancelledAt;
   const lockedOptionsMessage = details.cancelledAt
@@ -301,7 +302,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       <div className="flex flex-col gap-5">
         <article className="rounded-xl border-2 border-primary bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-shadow hover:shadow-lg hover:shadow-deep-clay-brown/10">
           <div className="mb-5 flex items-center gap-3">
-            <span className="rounded-lg bg-primary/10 p-2 text-primary"><Stethoscope size={20} /></span>
+            <span className="rounded-full bg-soft-clay p-2 text-primary"><Stethoscope size={20} /></span>
             <div><h3 className="text-lg font-semibold">Clinic</h3><p className="text-sm text-muted-foreground">Your selected consultation</p></div>
           </div>
           <div className="space-y-4">
@@ -309,8 +310,6 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
             <div><p className="text-xs uppercase tracking-wide text-muted-foreground">Procedure</p><p className="mt-1 font-medium">{details.procedure}</p></div>
             <div><p className="text-xs uppercase tracking-wide text-muted-foreground">Doctor</p><p className="mt-1 font-medium">{details.doctor}</p></div>
             <div className="flex gap-2 text-sm text-muted-foreground"><MapPin size={16} className="mt-0.5 shrink-0 text-primary" />{[details.address, details.country].filter(Boolean).join(", ") || "Location not specified"}</div>
-            <div className="flex gap-2 text-sm text-muted-foreground"><CalendarDays size={16} className="mt-0.5 shrink-0 text-primary" /><span>Requested: {formatDate(details.startDate)}{details.endDate && details.endDate !== details.startDate ? ` – ${formatDate(details.endDate)}` : ""}</span></div>
-            {(details.finalStartDate || details.finalEndDate) && <div className="flex gap-2 text-sm text-muted-foreground"><CalendarDays size={16} className="mt-0.5 shrink-0 text-primary" /><span>Clinic dates: {formatDate(details.finalStartDate)}{details.finalEndDate && details.finalEndDate !== details.finalStartDate ? ` – ${formatDate(details.finalEndDate)}` : ""}</span></div>}
           </div>
           <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
             <span className="text-sm text-muted-foreground">Consultation price</span><span className="font-bold text-primary">{details.price === null ? "Pending" : money(details.price)}</span>
@@ -321,7 +320,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         </article>
 
         <article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
-          <div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-primary/10 p-2 text-primary"><BriefcaseBusiness size={20} /></span><div><h3 className="text-lg font-semibold">Trip (Hotel &amp; Transfer)</h3><p className="text-sm text-muted-foreground">Choose your hotel and transfer separately</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><span className="rounded-full bg-soft-clay p-2 text-primary"><Plane size={20} /></span><div><h3 className="text-lg font-semibold">Trip (Hotel &amp; Transfer)</h3><p className="text-sm text-muted-foreground">Choose your hotel and transfer separately</p></div></div>
           <div className="space-y-3">
             {accommodationsLoading && <p className="py-3 text-sm text-muted-foreground">Loading available accommodations...</p>}
             {accommodationError && <p role="alert" className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{accommodationError}</p>}
@@ -381,7 +380,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold">Complete transfer package</span>
                         <span className="mt-1 block text-xs leading-5 text-muted-foreground">Round-trip airport pickup and daily hotel to clinic rides.</span>
-                        <span className="mt-2 block text-sm font-bold text-primary">{money(80)} / night</span>
+                        <span className="mt-2 block text-sm font-bold text-primary">{money(80)} / day</span>
                       </span>
                     </span>
                   </button>
@@ -473,17 +472,111 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
 
 
 <aside
-  className="overflow-hidden rounded-2xl border border-border bg-card shadow-md shadow-primary/5 transition-shadow hover:shadow-xl hover:shadow-primary/10 xl:sticky xl:top-24"
+  className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-border bg-card shadow-md shadow-primary/5 transition-shadow hover:shadow-xl hover:shadow-primary/10 xl:sticky xl:top-24"
   aria-live="polite"
 >
-  <div className="border-b border-border bg-primary/[0.04] px-5 py-4 sm:px-6">
-    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-      Booking summary
-    </p>
-    <h3 className="mt-1 text-2xl font-bold">Your booking</h3>
+  <div className="border-b border-border bg-soft-clay/40 px-4 py-4 sm:px-5">
+    <div className="flex items-center gap-3">
+      <CalendarCheck2 size={30} className="shrink-0 text-primary" aria-hidden="true" />
+      <div className="h-12 w-px bg-primary/30" aria-hidden="true" />
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Booking summary</p>
+        <h3 className="mt-1 text-xl font-extrabold text-deep-clay-brown">Your booking</h3>
+      </div>
+    </div>
   </div>
 
-  <div className="space-y-4 p-5 sm:p-6">
+  <div className="space-y-3 p-4 sm:p-5">
+    <section className="overflow-hidden rounded-2xl border border-border">
+      <div className="flex items-center gap-3 border-b border-border bg-soft-clay/40 px-4 py-3">
+        <span className="rounded-full bg-blush-terracotta/70 p-2 text-primary"><Stethoscope size={19} aria-hidden="true" /></span>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Clinic</p>
+      </div>
+      <div className="space-y-2 p-4">
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <span className="text-muted-foreground">Clinic treatment</span>
+          <span className="font-bold text-deep-clay-brown">{details.price === null ? "Pending" : money(details.price)}</span>
+        </div>
+        <p className="text-lg font-bold text-deep-clay-brown">{details.procedure}</p>
+        <p className="text-sm text-muted-foreground">{details.clinicName}</p>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <CalendarDays size={15} aria-hidden="true" />
+          <span>{formatDate(details.finalStartDate || details.startDate)}{(details.finalEndDate || details.endDate) ? ` – ${formatDate(details.finalEndDate || details.endDate)}` : ""}</span>
+        </div>
+        {details.price === null && <p className="text-xs text-muted-foreground">The clinic has not set the consultation price yet.</p>}
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+          <div>
+            <p className="text-sm font-bold text-deep-clay-brown">Total to pay at clinic</p>
+            <p className="text-xs text-muted-foreground">Clinic treatment price only.</p>
+          </div>
+          <span className="font-bold text-deep-clay-brown">{!bookingAccepted ? "Locked" : clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}</span>
+        </div>
+      </div>
+    </section>
+
+    <section className="overflow-hidden rounded-2xl border border-border">
+      <div className="flex items-center gap-3 border-b border-border bg-soft-clay/40 px-4 py-3">
+        <span className="rounded-full bg-blush-terracotta/70 p-2 text-primary"><Plane size={19} aria-hidden="true" /></span>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Trip</p>
+      </div>
+      <div className="space-y-3 p-4">
+        {accommodation ? (
+          <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+            <div className="flex min-w-0 gap-2">
+              <BedDouble size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold text-deep-clay-brown">Accommodation</p>
+                <p className="text-xs text-muted-foreground">{accommodation.name} · {nights} night{nights === 1 ? "" : "s"}</p>
+                <p className="text-xs text-muted-foreground">{accommodation.roomName}</p>
+              </div>
+            </div>
+            <span className="shrink-0 font-bold text-deep-clay-brown">{money(accommodationTotal)}</span>
+          </div>
+        ) : <p className="text-sm text-muted-foreground">No hotel selected.</p>}
+
+        {transferSelected && (
+          <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+            <div className="flex gap-2"><Car size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" /><div><p className="text-sm font-semibold text-deep-clay-brown">Transfer package</p><p className="text-xs text-muted-foreground">Airport and clinic rides</p></div></div>
+            <span className="shrink-0 font-bold text-deep-clay-brown">{money(transferUnitPrice)} / day</span>
+          </div>
+        )}
+
+        {hotelPaymentTotal > 0 && (
+          <div className="flex items-start justify-between gap-3 pt-1">
+            <div><p className="text-sm font-bold text-deep-clay-brown">Total to pay at hotel</p><p className="text-xs text-muted-foreground">({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}{transferSelected ? ` + ${money(transferUnitPrice)} × ${transferDays} transfer days` : ""})</p></div>
+            <span className="shrink-0 font-bold text-deep-clay-brown">{money(hotelPaymentTotal)}</span>
+          </div>
+        )}
+      </div>
+    </section>
+
+    {bookingAccepted && (
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-soft-clay/40 p-4">
+        <ShieldCheck size={30} className="shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0 border-l border-primary/30 pl-3"><p className="text-sm font-bold text-deep-clay-brown">Coordination and booking guarantee fee</p><p className="text-xs text-muted-foreground">To secure your procedure date, hotel room, and transfer.</p></div>
+        <span className="ml-auto shrink-0 text-xl font-extrabold text-primary">{money(clinicTripFee)}</span>
+      </div>
+    )}
+
+    <button
+      type="button"
+      disabled={!bookingAccepted}
+      onClick={() => {
+        setPaymentNotice("");
+        setPaymentVerificationOpen(true);
+      }}
+      className="w-full rounded-xl bg-deep-clay-brown px-5 py-4 text-base font-bold text-white shadow-md shadow-deep-clay-brown/25 transition-all duration-200 hover:-translate-y-1 hover:bg-burnt-sienna hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-clay-brown focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:translate-y-0"
+    >
+      Reserve
+    </button>
+    {!bookingAccepted && <p role="status" className="text-center text-xs text-muted-foreground">{paymentLockMessage}</p>}
+    {bookingAccepted && <div className="mt-3 flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+      <CircleHelp size={16} className="text-primary" aria-hidden="true" />
+      <span>Free cancellation until 48h before arrival</span>
+    </div>}
+  </div>
+
+  <div className="hidden">
     <div className="space-y-1 border-b border-border pb-4">
       <div className="flex items-center justify-between gap-4 text-sm">
         <span className="text-muted-foreground">Clinic treatment</span>
@@ -519,20 +612,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     {transferSelected && (
       <div className="flex justify-between gap-4 border-b border-border pb-4 text-sm">
         <span className="font-medium">Transfer package</span>
-        <span className="font-semibold">{money(transferUnitPrice)} / night</span>
-      </div>
-    )}
-
-    {hotelPaymentTotal > 0 && (
-      <div className="flex items-start justify-between gap-4 border-b border-border pb-4 text-sm">
-        <span>
-          <span className="block font-semibold">Total to pay at hotel</span>
-          <span className="mt-1 block text-xs text-muted-foreground">
-            ({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}
-            {transferSelected ? ` + ${money(transferUnitPrice)} × ${nights} transfer days` : ""})
-          </span>
-        </span>
-        <span className="font-bold text-primary">{money(hotelPaymentTotal)}</span>
+        <span className="font-semibold">{money(transferUnitPrice)} / day</span>
       </div>
     )}
 
@@ -553,7 +633,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
             ? paymentLockMessage
             : details.price === null
               ? "Clinic price pending"
-              : "Clinic treatment price only — hotel and transfer are paid separately."}
+              : "Clinic treatment price only."}
         </p>
       </div>
       <span className="text-sm font-semibold text-muted-foreground">
@@ -561,8 +641,21 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       </span>
     </div>
 
+    {hotelPaymentTotal > 0 && (
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+        <div>
+          <p className="text-sm font-semibold text-muted-foreground">Total to pay at hotel</p>
+          <p className="text-xs text-muted-foreground">
+            ({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}
+            {transferSelected ? ` + ${money(transferUnitPrice)} × ${transferDays} transfer days` : ""})
+          </p>
+        </div>
+        <span className="text-sm font-semibold text-muted-foreground">{money(hotelPaymentTotal)}</span>
+      </div>
+    )}
+
     {bookingAccepted && (
-      <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-4">
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary/5 p-3">
         <span>
           <span className="block text-base font-bold">
             Coordination and booking guarantee fee
@@ -571,7 +664,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
             To secure your procedure date, hotel room, and transfer.
           </span>
         </span>
-        <span className="text-2xl font-extrabold text-primary">
+        <span className="text-xl font-extrabold text-primary">
           {money(clinicTripFee)}
         </span>
       </div>
@@ -752,6 +845,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           <h3 className="font-semibold">Payment summary</h3>
           <div className="flex justify-between gap-4 text-sm"><span>Pay now online · Coordination fee</span><strong>{money(clinicTripFee)}</strong></div>
           <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Payment at clinic (clinic treatment only)</span><span>{clinicPaymentAtClinic === null ? "Pending" : money(clinicPaymentAtClinic)}</span></div>
+          {hotelPaymentTotal > 0 && <div className="flex justify-between gap-4 border-t border-primary/15 pt-3 text-sm text-muted-foreground"><span>Total to pay at hotel</span><span>{money(hotelPaymentTotal)}</span></div>}
         </div>
 
         {paymentNotice && <p role="status" className="rounded-lg bg-accent px-3 py-2 text-sm text-foreground">{paymentNotice}</p>}

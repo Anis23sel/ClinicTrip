@@ -5,6 +5,9 @@ import { MapPin, Plane, Car, BedDouble, ChevronDown, ChevronLeft, ChevronRight, 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/app/utils/supabase/client";
 import ClinicGallery, { type ClinicGalleryImage } from "@/app/components/clinic/ClinicGallery";
+import FavoriteButton from "@/app/components/search/FavoriteButton";
+import { usePatientFavorites } from "@/app/components/search/usePatientFavorites";
+import { useAccommodationFavorites } from "@/app/components/search/useAccommodationFavorites";
 import { Star } from "lucide-react";
 import FinalDateRangePicker from "@/app/components/dashboard/clinic/FinalDateRangePicker";
 
@@ -65,6 +68,26 @@ function formatCalendarDate(value: string) {
   }).format(date);
 }
 
+const ACCOMMODATION_OPTIONS = [
+  {
+    id: "hotel-1",
+    name: "Partner Hotel Premium",
+    distance: "5 min walk from clinic",
+    roomTypes: [
+      { type: "Double Bed Room", price: 80 },
+      { type: "Suite", price: 120 },
+    ],
+  },
+  {
+    id: "hotel-2",
+    name: "Partner Hotel Standard",
+    distance: "10 min walk from clinic",
+    roomTypes: [
+      { type: "Double Bed Room", price: 55 },
+    ],
+  },
+];
+
 export default function ClinicPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -91,6 +114,21 @@ export default function ClinicPage() {
   const [clinic, setClinic] = useState<ClinicData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const {
+    isPatient,
+    favoriteClinicIds,
+    pendingClinicIds,
+    loading: favoritesLoading,
+    toggleFavorite,
+  } = usePatientFavorites();
+  const {
+    isPatient: isAccommodationPatient,
+    favoriteAccommodationIds,
+    pendingAccommodationIds,
+    loading: accommodationFavoritesLoading,
+    toggleFavorite: toggleAccommodationFavorite,
+  } = useAccommodationFavorites();
+  const [accommodationDatabaseIds, setAccommodationDatabaseIds] = useState<Record<string, string>>({});
 
   const [activeTab, setActiveTab] = useState<BookingTab>("clinic");
   const [accommodationPhotoIndexes, setAccommodationPhotoIndexes] = useState<Record<string, number>>({});
@@ -123,25 +161,7 @@ export default function ClinicPage() {
    * ============================================================
    */
 
-  const accommodations = [
-    {
-      id: "hotel-1",
-      name: "Partner Hotel Premium",
-      distance: "5 min walk from clinic",
-      roomTypes: [
-        { type: "Double Bed Room", price: 80 },
-        { type: "Suite", price: 120 },
-      ],
-    },
-    {
-      id: "hotel-2",
-      name: "Partner Hotel Standard",
-      distance: "10 min walk from clinic",
-      roomTypes: [
-        { type: "Double Bed Room", price: 55 },
-      ],
-    },
-  ];
+  const accommodations = ACCOMMODATION_OPTIONS;
   const transferOptions = [
     { type: "VIP Van", description: "Private airport and clinic transfers for up to 4 people.", price: 30 },
     { type: "Executive Sedan", description: "Comfortable private transfers for up to 3 people.", price: 22 },
@@ -190,6 +210,27 @@ export default function ClinicPage() {
 
       if (clinicError || !clinicRow) {
         throw clinicError || new Error("Clinic not found.");
+      }
+
+      const { data: accommodationRows, error: accommodationError } = await supabase
+        .from("accommodations")
+        .select("id, name")
+        .eq("is_active", true);
+
+      if (accommodationError) {
+        console.error("Failed to load accommodation IDs:", accommodationError);
+      } else {
+        const accommodationIdsByName = new Map(
+          (accommodationRows || []).map((accommodation) => [String(accommodation.name).trim().toLowerCase(), String(accommodation.id)])
+        );
+        setAccommodationDatabaseIds(
+          Object.fromEntries(
+            ACCOMMODATION_OPTIONS.map((accommodation) => [
+              accommodation.id,
+              accommodationIdsByName.get(accommodation.name.trim().toLowerCase()) || "",
+            ])
+          )
+        );
       }
 
       /*
@@ -734,21 +775,39 @@ export default function ClinicPage() {
           HERO
       ======================================================== */}
 
-      <div className="bg-gradient-to-br from-primary to-primary/80 text-primary-foreground py-12 px-4">
-        <div className="max-w-7xl mx-auto">
+      <div className="bg-gradient-to-br from-primary to-primary/80 px-4 py-12 text-primary-foreground">
+        <div className="mx-auto flex max-w-7xl items-start justify-between gap-6">
+          <div>
+            <h1 className="mb-2 text-4xl font-bold">
+              {clinic.name}
+            </h1>
 
-          <h1 className="text-4xl font-bold mb-2">
-            {clinic.name}
-          </h1>
-
-          <div className="flex items-center gap-2 text-primary-foreground/90">
-            <MapPin size={16} />
-
-            <span>
-              {clinic.city}, {clinic.country}
-            </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground/90">
+              <div className="flex items-center gap-2">
+                <MapPin size={16} aria-hidden="true" />
+                <span>{clinic.city}, {clinic.country}</span>
+              </div>
+              <span className="sr-only" aria-label={`${clinic.averageRating ?? 0} out of 5 stars`}>
+                ★ {clinic.averageRating === null ? "No rating" : clinic.averageRating}
+              </span>
+              <span className="flex items-center gap-1 text-sm font-semibold text-primary-foreground">
+                <Star size={16} className="fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                <span>{clinic.averageRating === null ? "Not rated" : clinic.averageRating.toFixed(1)}</span>
+              </span>
+              <span className="text-sm text-primary-foreground/80">
+                ({clinic.reviewCount} {clinic.reviewCount === 1 ? "review" : "reviews"})
+              </span>
+            </div>
           </div>
 
+          <FavoriteButton
+            clinicName={clinic.name}
+            isFavorite={favoriteClinicIds.has(String(clinic.id))}
+            isPending={pendingClinicIds.has(String(clinic.id))}
+            isCheckingAccount={favoritesLoading}
+            isPatient={isPatient}
+            onToggle={() => void toggleFavorite(clinic.id)}
+          />
         </div>
       </div>
 
@@ -1099,7 +1158,7 @@ export default function ClinicPage() {
                     <div>
 
                       <h3 className="text-xl font-semibold">
-                        Select Accommodation
+                        Select Accommodation & Transfer
                       </h3>
 
                       <p className="text-sm text-muted-foreground mt-1">
@@ -1142,6 +1201,19 @@ export default function ClinicPage() {
                           <span aria-live="polite" className="absolute bottom-3 right-3 rounded-full bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground shadow-sm">
                             {(accommodationPhotoIndexes[accommodation.id] ?? 0) + 1} / {accommodationPhotoCount}
                           </span>
+                          <div className="absolute right-3 top-3">
+                            <FavoriteButton
+                              clinicName={accommodation.name}
+                              isFavorite={Boolean(accommodationDatabaseIds[accommodation.id] && favoriteAccommodationIds.has(accommodationDatabaseIds[accommodation.id]))}
+                              isPending={Boolean(accommodationDatabaseIds[accommodation.id] && pendingAccommodationIds.has(accommodationDatabaseIds[accommodation.id]))}
+                              isCheckingAccount={accommodationFavoritesLoading || !accommodationDatabaseIds[accommodation.id]}
+                              isPatient={isAccommodationPatient}
+                              onToggle={() => {
+                                const accommodationId = accommodationDatabaseIds[accommodation.id];
+                                if (accommodationId) void toggleAccommodationFavorite(accommodationId);
+                              }}
+                            />
+                          </div>
                         </div>
 
                         <div className="mb-4">

@@ -49,7 +49,7 @@ export async function GET(request: Request) {
   if ("response" in context) return context.response;
 
   const { data: favorites, error } = await context.supabase
-    .from("favorites")
+    .from("clinic_favorite")
     .select("clinic_id, created_at")
     .eq("patient_id", context.patientId)
     .order("created_at", { ascending: false });
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
   if (!clinic) return privateJson({ error: "Clinic not found." }, 404);
 
   const { error } = await context.supabase
-    .from("favorites")
+    .from("clinic_favorite")
     .insert({ patient_id: context.patientId, clinic_id: clinicId });
 
   if (error && error.code !== "23505") {
@@ -173,7 +173,7 @@ export async function DELETE(request: Request) {
   }
 
   const { error } = await context.supabase
-    .from("favorites")
+    .from("clinic_favorite")
     .delete()
     .eq("patient_id", context.patientId)
     .eq("clinic_id", clinicId);

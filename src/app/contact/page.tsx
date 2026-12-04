@@ -171,7 +171,7 @@ export default function ContactPage() {
                   href="mailto:Info@clinic-trip.com"
                   className="group flex items-center gap-4 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/5 p-4 transition-colors hover:bg-primary-foreground/10"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-soft-clay text-primary">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-soft-clay text-primary">
                     <Mail size={20} aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
@@ -193,7 +193,7 @@ export default function ContactPage() {
                   href="tel:+905444030592"
                   className="group flex items-center gap-4 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/5 p-4 transition-colors hover:bg-primary-foreground/10"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-soft-clay text-primary">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-soft-clay text-primary">
                     <Phone size={20} aria-hidden="true" />
                   </span>
                   <span>
