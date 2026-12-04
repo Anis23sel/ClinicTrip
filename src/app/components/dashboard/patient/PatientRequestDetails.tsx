@@ -249,6 +249,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
 
   if (loading) return <p className="py-12 text-center text-muted-foreground">Loading consultation details...</p>;
   if (error || !details) return <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive">{error || "Consultation not found."}</p>;
+  const requestDetailsId = details.id;
 
   const checkInDate = hasConfirmedInterval ? details.finalStartDate : null;
   const minimumCheckOutDate = checkInDate
@@ -360,6 +361,43 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                   </span>
                   </button>
                 </div>
+                {!accommodationNotNeeded && accommodationId === option.id && accommodation && (
+                  <div className="mt-4 space-y-2 border-t border-border pt-4">
+                    <div className="rounded-lg border border-border bg-background p-3">
+                      <p className="text-sm font-medium">Agreed stay</p>
+                      <p className="mt-1 text-sm text-primary">
+                        {minimumNights} night{minimumNights === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <label htmlFor={`accommodation-check-out-${option.id}`} className="block text-sm">
+                      Extend stay until
+                      <input
+                        id={`accommodation-check-out-${option.id}`}
+                        type="date"
+                        min={minimumCheckOutDate ?? undefined}
+                        value={checkOutDate ?? ""}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          if (!value || (minimumCheckOutDate && value < minimumCheckOutDate)) return;
+                          setCheckOutByRequest((current) => ({ ...current, [requestDetailsId]: value }));
+                        }}
+                        className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"
+                      />
+                    </label>
+                    {extraNights > 0 && (
+                      <p className="text-xs font-medium text-primary">
+                        Extended by {extraNights} night{extraNights === 1 ? "" : "s"}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Agreed stay is fixed at {minimumNights} nights. Use the calendar only to extend beyond the agreed checkout date.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Clinic-confirmed check-in: {formatDate(checkInDate)}
+                      {checkOutDate ? ` · Check-out after recovery: ${formatDate(checkOutDate)}` : ""}
+                    </p>
+                  </div>
+                )}
                 <div className={`mt-5 border-t border-border pt-5 ${!accommodationNotNeeded && accommodationId === option.id ? "" : "opacity-60"}`}>
                   <div className="mb-3 flex items-center gap-2">
                     <Car size={18} className="text-primary" aria-hidden="true" />
@@ -422,7 +460,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
             </button>
           </div>
           {!hasConfirmedInterval && <p role="status" className="mt-3 text-sm text-muted-foreground">Accommodation dates will be available after the clinic confirms both procedure dates.</p>}
-          {accommodation && (
+          {false && accommodation && (
             <div className="mt-4 space-y-2">
               <div className="rounded-lg border border-border bg-background p-3">
                 <p className="text-sm font-medium">Agreed stay</p>
@@ -442,7 +480,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                     if (!value || (minimumCheckOutDate && value < minimumCheckOutDate)) return;
                     setCheckOutByRequest((current) => ({
                       ...current,
-                      [details.id]: value,
+                      [requestDetailsId]: value,
                     }));
                   }}
                   className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"

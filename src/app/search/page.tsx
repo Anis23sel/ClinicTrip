@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, Suspense, useMemo } from "react";
-import { Search, SlidersHorizontal, Star, X, LayoutGrid, Sparkles, Smile, Scissors, Scale, Stethoscope, type LucideIcon } from "lucide-react";
+import { Search, SlidersHorizontal, Star, X, LayoutGrid, Sparkles, Syringe, Scissors, Scale, Stethoscope, type LucideIcon } from "lucide-react";
+import { Tooth } from "@phosphor-icons/react";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/app/utils/supabase/client";
 import SearchDateRangePicker from "../components/search/SearchDateRangePicker";
@@ -15,12 +16,22 @@ const supabase = createClient();
 
 function getDomainIcon(domainName: string): LucideIcon {
   const name = domainName.toLowerCase();
-  if (name.includes("plastic")) return Sparkles;
+  if (name.includes("plastic")) return Syringe;
   if (name.includes("aesthetic")) return Sparkles;
-  if (name.includes("dental")) return Smile;
+  if (name.includes("dental")) return Tooth;
   if (name.includes("hair")) return Scissors;
   if (name.includes("bariatric")) return Scale;
   return Stethoscope;
+}
+
+function getDomainDescription(domainName: string) {
+  const name = domainName.toLowerCase();
+  if (name.includes("plastic")) return "Shape and reconstructive procedures";
+  if (name.includes("aesthetic")) return "Cosmetic and beauty treatments";
+  if (name.includes("dental")) return "Teeth and oral care";
+  if (name.includes("hair")) return "Hair restoration and scalp care";
+  if (name.includes("bariatric")) return "Weight-loss procedures";
+  return "Explore available treatments";
 }
 
 // ── Main Search Page ──────────────────────────────────────────────────────────
@@ -318,7 +329,7 @@ function SearchContent() {
       );
     }
 
-    if (filters.priceRange[1] < 20000) {
+    if (filters.priceRange[1] < 50000) {
       filtered = filtered.filter((clinic) => clinic.startingPrice <= filters.priceRange[1]);
     }
 
@@ -429,15 +440,20 @@ function SearchContent() {
                       ].map(({ value, label, icon: Icon }) => (
                         <button
                           key={value}
+                          type="button"
+                          title={value ? `${label}: ${getDomainDescription(label)}` : "Show all medical categories"}
+                          aria-label={value ? `${label}: ${getDomainDescription(label)}` : "Show all medical categories"}
                           onClick={() => setFilters((current) => ({ ...current, category: value, surgeryTypes: [] }))}
-                          className={`py-2 px-3 rounded-lg border-2 text-sm flex items-center justify-center gap-2 transition-all ${
+                          className={`group min-h-14 rounded-xl border-2 px-3 py-2 text-sm flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                             filters.category === value
-                              ? "border-primary bg-soft-clay text-primary font-medium"
-                              : "border-border hover:border-primary text-foreground"
+                              ? "border-primary bg-soft-clay text-primary font-semibold shadow-sm"
+                              : "border-border bg-card text-foreground hover:border-primary/60"
                           }`}
                         >
-                          <Icon size={16} />
-                          <span>{label}</span>
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${filters.category === value ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-soft-clay text-primary group-hover:border-primary group-hover:bg-soft-clay"}`}>
+                            <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                          </span>
+                          <span className="text-center leading-tight">{label}</span>
                         </button>
                       ))}
                     </div>
@@ -460,7 +476,7 @@ function SearchContent() {
                       <span className="font-medium text-foreground">${filters.priceRange[1].toLocaleString()}</span>
                     </div>
                     <input
-                      type="range" min="0" max="20000" step="500"
+                      type="range" min="0" max="50000" step="500"
                       value={filters.priceRange[1]}
                       onChange={(e) => setFilters((current) => ({ ...current, priceRange: [0, parseInt(e.target.value)] }))}
                       className="w-full accent-primary"
