@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BedDouble,
+  Car,
   Building2,
   CalendarDays,
   ChevronRight,
@@ -19,16 +20,17 @@ import {
   Users,
 } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
-import type { AccommodationAccount, AccommodationRoom } from "@/app/components/accommodation/types";
+import type { AccommodationAccount, AccommodationRoom, AccommodationTransfer } from "@/app/components/accommodation/types";
 import AccommodationGalleryManager from "@/app/components/accommodation/AccommodationGalleryManager";
 import { AccommodationDashboardSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
-type Tab = "overview" | "property" | "rooms" | "gallery" | "reservations";
+type Tab = "overview" | "property" | "rooms" | "gallery" | "reservations" | "transfers";
 
 const tabs: { id: Tab; label: string; icon: typeof Building2 }[] = [
   { id: "overview", label: "Overview", icon: Building2 },
   { id: "property", label: "Property profile", icon: MapPin },
   { id: "rooms", label: "Rooms & rates", icon: BedDouble },
+  { id: "transfers", label: "Transfers", icon: Car },
   { id: "gallery", label: "Gallery", icon: Images },
   { id: "reservations", label: "Stay requests", icon: ClipboardList },
 ];
@@ -41,6 +43,7 @@ export default function AccommodationDashboard() {
   const activeTab = tabs.find(({ id }) => id === tabParam)?.id ?? "overview";
   const [account, setAccount] = useState<AccommodationAccount | null>(null);
   const [rooms, setRooms] = useState<AccommodationRoom[]>([]);
+  const [transfers, setTransfers] = useState<AccommodationTransfer[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState<Omit<AccommodationAccount, "id">>({
     email: "",
@@ -83,7 +86,11 @@ export default function AccommodationDashboard() {
           return;
         }
 
-        const [{ data: property, error: propertyError }, { data: roomRows, error: roomsError }] = await Promise.all([
+        const [
+          { data: property, error: propertyError },
+          { data: roomRows, error: roomsError },
+          { data: transferRows, error: transfersError },
+        ] = await Promise.all([
           supabase
             .from("accommodations")
             .select("id, name, city, address, description")
@@ -94,9 +101,15 @@ export default function AccommodationDashboard() {
             .select("id, room_name, price_per_night, available_rooms")
             .eq("accommodation_id", partner.accommodation_id)
             .order("room_name"),
+          supabase
+            .from("accommodation_transfers")
+            .select("id, name, description, price, is_active")
+            .eq("accommodation_id", partner.accommodation_id)
+            .order("name"),
         ]);
         if (propertyError) throw propertyError;
         if (roomsError) throw roomsError;
+        if (transfersError) throw transfersError;
         if (!property) throw new Error("We couldn't find the property linked to your account.");
 
         if (cancelled) return;
@@ -126,6 +139,15 @@ export default function AccommodationDashboard() {
           price: Number(room.price_per_night),
           available: room.available_rooms,
         })));
+        setTransfers(
+          (transferRows ?? []).map((transfer) => ({
+            id: transfer.id,
+            name: transfer.name,
+            description: transfer.description ?? "",
+            price: Number(transfer.price),
+            is_active: Boolean(transfer.is_active),
+          }))
+        );
         setError("");
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "We couldn't load your accommodation data.");
@@ -142,6 +164,9 @@ export default function AccommodationDashboard() {
         void loadDashboard();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_rooms" }, () => {
+        void loadDashboard();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_transfers" }, () => {
         void loadDashboard();
       })
       .subscribe((status) => {
@@ -261,6 +286,54 @@ export default function AccommodationDashboard() {
       available: room.available_rooms,
     }]);
     setNotice("Room type added.");
+  };
+
+  const updateTransfer = async (transfer: AccommodationTransfer) => {
+    setError("");
+    const { error: updateError } = await supabase
+      .from("accommodation_transfers")
+      .update({
+        name: transfer.name.trim(),
+        description: transfer.description.trim(),
+        price: transfer.price,
+        is_active: transfer.is_active,
+      })
+      .eq("id", transfer.id)
+      .select("id")
+      .single();
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+    setNotice(`${transfer.name} saved.`);
+  };
+
+  const addTransfer = async () => {
+    if (!account) return;
+    setError("");
+    const { data: transfer, error: insertError } = await supabase
+      .from("accommodation_transfers")
+      .insert({
+        accommodation_id: account.id,
+        name: "VIP Mini-van",
+        description: "",
+        price: 0,
+        is_active: true,
+      })
+      .select("id, name, description, price, is_active")
+      .single();
+    if (insertError) {
+      setError(insertError.message);
+      return;
+    }
+    setTransfers((current) => [...current, {
+      id: transfer.id,
+      name: transfer.name,
+      description: transfer.description ?? "",
+      price: Number(transfer.price),
+      is_active: Boolean(transfer.is_active),
+    }]);
+    setNotice("Transfer added.");
   };
 
   if (loading) {
@@ -418,6 +491,96 @@ export default function AccommodationDashboard() {
                 </div>
                 {rooms.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Add at least one room type with availability to show your property to patients.</p>}
                 <button onClick={() => void addRoom()} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-accent"><Plus size={16} /> Add room type</button>
+              </div>
+            )}
+
+            {activeTab === "transfers" && (
+              <div className="rounded-xl border border-border bg-card p-5 sm:p-7">
+                <div className="mb-6">
+                  <h2 className="text-2xl font-bold">Transfers</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Set your transfer options and fixed prices for patients.</p>
+                </div>
+                <div className="space-y-3">
+                  {transfers.map((transfer) => (
+                    <div key={transfer.id} className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-[1fr_200px_130px_auto] sm:items-center">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-lg bg-accent p-2 text-primary"><Car size={18} /></div>
+                        <label className="min-w-0 flex-1">
+                          <span className="sr-only">Transfer name</span>
+                          <select
+                            aria-label="Transfer name"
+                            value={transfer.name}
+                            onChange={(event) =>
+                              setTransfers((current) =>
+                                current.map((item) =>
+                                  item.id === transfer.id ? { ...item, name: event.target.value } : item
+                                )
+                              )
+                            }
+                            onBlur={() => void updateTransfer(transfer)}
+                            className="w-full rounded-md border border-border bg-input-background px-3 py-2 font-semibold"
+                          >
+                            <option>VIP Mini-van</option>
+                          </select>
+                          <span className="text-xs text-muted-foreground">Transfer type</span>
+                        </label>
+                      </div>
+                      <label className="text-sm">
+                        <span className="mb-1 block text-xs text-muted-foreground">Description</span>
+                        <input
+                          aria-label={`${transfer.name} description`}
+                          value={transfer.description}
+                          onChange={(event) =>
+                            setTransfers((current) =>
+                              current.map((item) =>
+                                item.id === transfer.id ? { ...item, description: event.target.value } : item
+                              )
+                            )
+                          }
+                          onBlur={() => void updateTransfer(transfer)}
+                          className="w-full rounded-md border border-border bg-input-background px-3 py-2"
+                        />
+                      </label>
+                      <label className="text-sm">
+                        <span className="mb-1 block text-xs text-muted-foreground">Fixed price ($)</span>
+                        <input
+                          aria-label={`${transfer.name} fixed price`}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={transfer.price}
+                          onChange={(event) =>
+                            setTransfers((current) =>
+                              current.map((item) =>
+                                item.id === transfer.id ? { ...item, price: Number(event.target.value) } : item
+                              )
+                            )
+                          }
+                          onBlur={() => void updateTransfer(transfer)}
+                          className="w-full rounded-md border border-border bg-input-background px-3 py-2"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={transfer.is_active}
+                          onChange={(event) =>
+                            setTransfers((current) =>
+                              current.map((item) =>
+                                item.id === transfer.id ? { ...item, is_active: event.target.checked } : item
+                              )
+                            )
+                          }
+                          onBlur={() => void updateTransfer(transfer)}
+                          className="w-4 h-4 rounded border-border accent-primary"
+                        />
+                        Active
+                      </label>
+                    </div>
+                  ))}
+                </div>
+                {transfers.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No transfers configured yet.</p>}
+                <button onClick={() => void addTransfer()} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-accent"><Plus size={16} /> Add transfer</button>
               </div>
             )}
 

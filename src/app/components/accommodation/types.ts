@@ -15,3 +15,11 @@ export type AccommodationRoom = {
   price: number;
   available: number;
 };
+
+export type AccommodationTransfer = {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  is_active: boolean;
+};

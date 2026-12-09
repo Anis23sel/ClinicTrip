@@ -272,8 +272,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const transferUnitPrice = 80;
   const clinicTripFee = 120;
   const transferSelected = transferChoice === "needed";
-  const transferDays = nights + 1;
-  const transferTotal = transferSelected ? transferUnitPrice * transferDays : 0;
+  const transferTotal = transferSelected ? transferUnitPrice : 0;
   const hotelPaymentTotal = accommodationTotal + transferTotal;
   const bookingAccepted = details.clinicApproved && details.patientAccepted && !details.cancelledAt;
   const lockedOptionsMessage = details.cancelledAt
@@ -432,7 +431,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold">Complete transfer package</span>
                         <span className="mt-1 block text-xs leading-5 text-muted-foreground">Round-trip airport pickup and daily hotel to clinic rides.</span>
-                        <span className="mt-2 block text-sm font-bold text-primary">{money(80)} / day</span>
+                        <span className="mt-2 block text-sm font-bold text-primary">{money(80)}</span>
                       </span>
                     </span>
                   </button>
@@ -589,13 +588,13 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         {transferSelected && (
           <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
             <div className="flex gap-2"><Car size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" /><div><p className="text-sm font-semibold text-deep-clay-brown">Transfer package</p><p className="text-xs text-muted-foreground">Airport and clinic rides</p></div></div>
-            <span className="shrink-0 font-bold text-deep-clay-brown">{money(transferUnitPrice)} / day</span>
+            <span className="shrink-0 font-bold text-deep-clay-brown">{money(transferUnitPrice)}</span>
           </div>
         )}
 
         {hotelPaymentTotal > 0 && (
           <div className="flex items-start justify-between gap-3 pt-1">
-            <div><p className="text-sm font-bold text-deep-clay-brown">Total to pay at hotel</p><p className="text-xs text-muted-foreground">({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}{transferSelected ? ` + ${money(transferUnitPrice)} × ${transferDays} transfer days` : ""})</p></div>
+            <div><p className="text-sm font-bold text-deep-clay-brown">Total to pay at hotel</p><p className="text-xs text-muted-foreground">({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}{transferSelected ? ` + ${money(transferUnitPrice)} ` : ""})</p></div>
             <span className="shrink-0 font-bold text-deep-clay-brown">{money(hotelPaymentTotal)}</span>
           </div>
         )}
@@ -664,7 +663,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     {transferSelected && (
       <div className="flex justify-between gap-4 border-b border-border pb-4 text-sm">
         <span className="font-medium">Transfer package</span>
-        <span className="font-semibold">{money(transferUnitPrice)} / day</span>
+        <span className="font-semibold">{money(transferUnitPrice)}</span>
       </div>
     )}
 
@@ -699,7 +698,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           <p className="text-sm font-semibold text-muted-foreground">Total to pay at hotel</p>
           <p className="text-xs text-muted-foreground">
             ({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}
-            {transferSelected ? ` + ${money(transferUnitPrice)} × ${transferDays} transfer days` : ""})
+            {transferSelected ? ` + ${money(transferUnitPrice)} ` : ""})
           </p>
         </div>
         <span className="text-sm font-semibold text-muted-foreground">{money(hotelPaymentTotal)}</span>
