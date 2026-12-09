@@ -7,6 +7,7 @@ import "flag-icons/css/flag-icons.min.css";
 import {
   Activity,
   BedDouble,
+  ConciergeBell,
   Car,
   Building2,
   Calendar,
@@ -72,6 +73,7 @@ const dashboardMenuItems: Record<DashboardRole, DashboardMenuItem[]> = {
     { tab: "overview", label: "Overview", icon: LayoutDashboard },
     { tab: "property", label: "Property profile", icon: Building2 },
     { tab: "rooms", label: "Rooms & rates", icon: BedDouble },
+    { tab: "services", label: "Services", icon: ConciergeBell },
     { tab: "transfers", label: "Transfers", icon: Car },
     { tab: "gallery", label: "Gallery", icon: Images },
     { tab: "reservations", label: "Stay requests", icon: ClipboardList },

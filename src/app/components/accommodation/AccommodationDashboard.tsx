@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BedDouble,
+  ConciergeBell,
   Car,
   Building2,
   CalendarDays,
@@ -19,17 +20,38 @@ import {
   Star,
   Users,
 } from "lucide-react";
+import { Plus as PlusIcon, Trash } from "@phosphor-icons/react";
 import { createClient } from "@/app/utils/supabase/client";
 import type { AccommodationAccount, AccommodationRoom, AccommodationTransfer } from "@/app/components/accommodation/types";
 import AccommodationGalleryManager from "@/app/components/accommodation/AccommodationGalleryManager";
 import { AccommodationDashboardSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
-type Tab = "overview" | "property" | "rooms" | "gallery" | "reservations" | "transfers";
+type Tab = "overview" | "property" | "rooms" | "gallery" | "reservations" | "transfers" | "services";
+
+type AccommodationService = {
+  id: string;
+  name: string;
+  is_included: boolean;
+  price: number;
+  is_active: boolean;
+};
+
+const serviceNames = [
+  "Breakfast",
+  "Lunch",
+  "Dinner",
+  "Half-board",
+  "Full-board",
+  "All-inclusive",
+  "In-room dining",
+  "Companion bed",
+];
 
 const tabs: { id: Tab; label: string; icon: typeof Building2 }[] = [
   { id: "overview", label: "Overview", icon: Building2 },
   { id: "property", label: "Property profile", icon: MapPin },
   { id: "rooms", label: "Rooms & rates", icon: BedDouble },
+  { id: "services", label: "Services", icon: ConciergeBell },
   { id: "transfers", label: "Transfers", icon: Car },
   { id: "gallery", label: "Gallery", icon: Images },
   { id: "reservations", label: "Stay requests", icon: ClipboardList },
@@ -44,6 +66,7 @@ export default function AccommodationDashboard() {
   const [account, setAccount] = useState<AccommodationAccount | null>(null);
   const [rooms, setRooms] = useState<AccommodationRoom[]>([]);
   const [transfers, setTransfers] = useState<AccommodationTransfer[]>([]);
+  const [services, setServices] = useState<AccommodationService[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState<Omit<AccommodationAccount, "id">>({
     email: "",
@@ -90,6 +113,7 @@ export default function AccommodationDashboard() {
           { data: property, error: propertyError },
           { data: roomRows, error: roomsError },
           { data: transferRows, error: transfersError },
+          { data: serviceRows, error: servicesError },
         ] = await Promise.all([
           supabase
             .from("accommodations")
@@ -106,10 +130,16 @@ export default function AccommodationDashboard() {
             .select("id, name, description, price, is_active")
             .eq("accommodation_id", partner.accommodation_id)
             .order("name"),
+          supabase
+            .from("accommodation_services")
+            .select("id, accommodation_id, name, is_included, price, is_active")
+            .eq("accommodation_id", partner.accommodation_id)
+            .order("name"),
         ]);
         if (propertyError) throw propertyError;
         if (roomsError) throw roomsError;
         if (transfersError) throw transfersError;
+        if (servicesError) throw servicesError;
         if (!property) throw new Error("We couldn't find the property linked to your account.");
 
         if (cancelled) return;
@@ -148,6 +178,13 @@ export default function AccommodationDashboard() {
             is_active: Boolean(transfer.is_active),
           }))
         );
+        setServices((serviceRows ?? []).map((service) => ({
+          id: service.id,
+          name: service.name,
+          is_included: Boolean(service.is_included),
+          price: Number(service.price),
+          is_active: Boolean(service.is_active),
+        })));
         setError("");
       } catch (loadError) {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "We couldn't load your accommodation data.");
@@ -167,6 +204,9 @@ export default function AccommodationDashboard() {
         void loadDashboard();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_transfers" }, () => {
+        void loadDashboard();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_services" }, () => {
         void loadDashboard();
       })
       .subscribe((status) => {
@@ -334,6 +374,81 @@ export default function AccommodationDashboard() {
       is_active: Boolean(transfer.is_active),
     }]);
     setNotice("Transfer added.");
+  };
+
+  const updateService = async (service: AccommodationService) => {
+    if (!account) return;
+    setError("");
+    setNotice("");
+    const updatedService = {
+      name: service.name.trim(),
+      is_included: service.is_included,
+      price: service.is_included ? 0 : service.price,
+      is_active: service.is_active,
+    };
+    const { error: updateError } = await supabase
+      .from("accommodation_services")
+      .update(updatedService)
+      .eq("id", service.id)
+      .eq("accommodation_id", account.id)
+      .select("id")
+      .single();
+    if (updateError) {
+      setError(updateError.message);
+      return;
+    }
+    setServices((current) => current.map((item) =>
+      item.id === service.id ? { ...item, ...updatedService } : item
+    ));
+    setNotice(`${updatedService.name} saved.`);
+  };
+
+  const addService = async () => {
+    if (!account) return;
+    setError("");
+    setNotice("");
+    const { data: service, error: insertError } = await supabase
+      .from("accommodation_services")
+      .insert({
+        accommodation_id: account.id,
+        name: serviceNames[0],
+        is_included: false,
+        price: 0,
+        is_active: true,
+      })
+      .select("id, name, is_included, price, is_active")
+      .single();
+    if (insertError) {
+      setError(insertError.message);
+      return;
+    }
+    setServices((current) => [...current, {
+      id: service.id,
+      name: service.name,
+      is_included: Boolean(service.is_included),
+      price: Number(service.price),
+      is_active: Boolean(service.is_active),
+    }]);
+    setNotice("Service added.");
+  };
+
+  const deleteService = async (service: AccommodationService) => {
+    if (!account || !window.confirm(`Delete ${service.name}?`)) return;
+    setError("");
+    setNotice("");
+    const { error: deleteError } = await supabase
+      .from("accommodation_services")
+      .delete()
+      .eq("id", service.id)
+      .eq("accommodation_id", account.id)
+      .select("id")
+      .single();
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    setServices((current) => current.filter((item) => item.id !== service.id));
+    setNotice(`${service.name} deleted.`);
   };
 
   if (loading) {
@@ -581,6 +696,98 @@ export default function AccommodationDashboard() {
                 </div>
                 {transfers.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No transfers configured yet.</p>}
                 <button onClick={() => void addTransfer()} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-accent"><Plus size={16} /> Add transfer</button>
+              </div>
+            )}
+
+            {activeTab === "services" && (
+              <div className="rounded-xl border border-border bg-card p-5 sm:p-7">
+                <div className="mb-6">
+                  <h2 className="text-2xl font-bold">Services</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Manage the services available to your guests and their prices.</p>
+                </div>
+                <div className="space-y-3">
+                  {services.map((service) => (
+                    <div key={service.id} className="grid gap-4 rounded-lg border border-border p-4 lg:grid-cols-[minmax(0,1fr)_auto_180px_auto_auto] lg:items-center">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-lg bg-accent p-2 text-primary"><ConciergeBell size={18} /></div>
+                        <label className="min-w-0 flex-1">
+                          <span className="mb-1 block text-xs text-muted-foreground">Service</span>
+                          <select
+                            aria-label={`Service name: ${service.name}`}
+                            value={service.name}
+                            onChange={(event) => setServices((current) =>
+                              current.map((item) => item.id === service.id ? { ...item, name: event.target.value } : item)
+                            )}
+                            onBlur={() => void updateService(service)}
+                            className="w-full rounded-md border border-border bg-input-background px-3 py-2 font-semibold"
+                          >
+                            {!serviceNames.includes(service.name) && <option value={service.name}>{service.name}</option>}
+                            {serviceNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                          </select>
+                        </label>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={service.is_included}
+                          onChange={(event) => {
+                            const updated = {
+                              ...service,
+                              is_included: event.target.checked,
+                              price: event.target.checked ? 0 : service.price,
+                            };
+                            setServices((current) => current.map((item) => item.id === service.id ? updated : item));
+                            void updateService(updated);
+                          }}
+                          className="h-4 w-4 rounded border-border accent-primary"
+                        />
+                        Included
+                      </label>
+                      <label className="text-sm">
+                        <span className="mb-1 block text-xs text-muted-foreground">Price ($)</span>
+                        <div className={`flex items-center rounded-md border border-border px-3 ${service.is_included ? "bg-accent text-muted-foreground" : "bg-input-background"}`}>
+                          <span aria-hidden="true" className="mr-2">$</span>
+                          <input
+                            aria-label={`${service.name} price`}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={service.price}
+                            disabled={service.is_included}
+                            onChange={(event) => setServices((current) =>
+                              current.map((item) => item.id === service.id ? { ...item, price: Number(event.target.value) } : item)
+                            )}
+                            onBlur={() => void updateService(service)}
+                            className="w-full bg-transparent py-2 outline-none disabled:cursor-not-allowed disabled:text-muted-foreground"
+                          />
+                        </div>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={service.is_active}
+                          onChange={(event) => {
+                            const updated = { ...service, is_active: event.target.checked };
+                            setServices((current) => current.map((item) => item.id === service.id ? updated : item));
+                            void updateService(updated);
+                          }}
+                          className="h-4 w-4 rounded border-border accent-primary"
+                        />
+                        Active
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void deleteService(service)}
+                        aria-label={`Delete ${service.name}`}
+                        className="rounded-lg p-2 text-destructive transition hover:bg-destructive/10"
+                      >
+                        <Trash size={18} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {services.length === 0 && <p className="mt-4 text-sm text-muted-foreground">No services configured yet.</p>}
+                <button onClick={() => void addService()} className="mt-5 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-accent"><PlusIcon size={16} /> Add service</button>
               </div>
             )}
 
