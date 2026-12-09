@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { MapPin, Plane, Car, BedDouble, ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, Plus, X } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
 import { createClient } from "@/app/utils/supabase/client";
 import ClinicGallery, { type ClinicGalleryImage } from "@/app/components/clinic/ClinicGallery";
 import FavoriteButton from "@/app/components/search/FavoriteButton";
@@ -52,6 +53,18 @@ type ClinicData = {
   hasUserReviewed?: boolean;
 };
 
+type AccommodationTripOption = {
+  id: string;
+  name: string;
+  city: string | null;
+  address: string | null;
+  distanceFromClinic: string | null;
+  images: { id: string; caption: string | null; publicUrl: string }[];
+  rooms: { id: string; name: string; price: number; available: number }[];
+  services: { id: string; name: string; isIncluded: boolean; price: number }[];
+  transfers: { id: string; name: string; description: string | null; price: number }[];
+};
+
 function addCalendarDays(value: string, days: number) {
   const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return null;
@@ -67,26 +80,6 @@ function formatCalendarDate(value: string) {
     timeZone: "UTC",
   }).format(date);
 }
-
-const ACCOMMODATION_OPTIONS = [
-  {
-    id: "hotel-1",
-    name: "Partner Hotel Premium",
-    distance: "5 min walk from clinic",
-    roomTypes: [
-      { type: "Double Bed Room", price: 80 },
-      { type: "Suite", price: 120 },
-    ],
-  },
-  {
-    id: "hotel-2",
-    name: "Partner Hotel Standard",
-    distance: "10 min walk from clinic",
-    roomTypes: [
-      { type: "Double Bed Room", price: 55 },
-    ],
-  },
-];
 
 export default function ClinicPage() {
   const { id } = useParams<{ id: string }>();
@@ -114,6 +107,12 @@ export default function ClinicPage() {
   const [clinic, setClinic] = useState<ClinicData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [tripData, setTripData] = useState<{
+    clinicId: string;
+    accommodations: AccommodationTripOption[];
+    loading: boolean;
+    error: string;
+  }>({ clinicId: "", accommodations: [], loading: true, error: "" });
   const {
     isPatient,
     favoriteClinicIds,
@@ -126,12 +125,15 @@ export default function ClinicPage() {
     favoriteAccommodationIds,
     pendingAccommodationIds,
     loading: accommodationFavoritesLoading,
+    error: accommodationFavoritesError,
     toggleFavorite: toggleAccommodationFavorite,
   } = useAccommodationFavorites();
-  const [accommodationDatabaseIds, setAccommodationDatabaseIds] = useState<Record<string, string>>({});
 
   const [activeTab, setActiveTab] = useState<BookingTab>("clinic");
   const [accommodationPhotoIndexes, setAccommodationPhotoIndexes] = useState<Record<string, number>>({});
+  const currentTripData = tripData.clinicId === String(id)
+    ? tripData
+    : { clinicId: String(id), accommodations: [], loading: true, error: "" };
 
   /*
    * ============================================================
@@ -154,19 +156,6 @@ export default function ClinicPage() {
     // Transfer
     transferPackage: false,
   });
-
-  /*
-   * ============================================================
-   * STATIC ACCOMMODATIONS
-   * ============================================================
-   */
-
-  const accommodations = ACCOMMODATION_OPTIONS;
-  const transferOptions = [
-    { type: "VIP Van", description: "Private airport and clinic transfers for up to 4 people.", price: 30 },
-    { type: "Executive Sedan", description: "Comfortable private transfers for up to 3 people.", price: 22 },
-  ];
-  const accommodationPhotoCount = 4;
 
   /*
    * ============================================================
@@ -210,27 +199,6 @@ export default function ClinicPage() {
 
       if (clinicError || !clinicRow) {
         throw clinicError || new Error("Clinic not found.");
-      }
-
-      const { data: accommodationRows, error: accommodationError } = await supabase
-        .from("accommodations")
-        .select("id, name")
-        .eq("is_active", true);
-
-      if (accommodationError) {
-        console.error("Failed to load accommodation IDs:", accommodationError);
-      } else {
-        const accommodationIdsByName = new Map(
-          (accommodationRows || []).map((accommodation) => [String(accommodation.name).trim().toLowerCase(), String(accommodation.id)])
-        );
-        setAccommodationDatabaseIds(
-          Object.fromEntries(
-            ACCOMMODATION_OPTIONS.map((accommodation) => [
-              accommodation.id,
-              accommodationIdsByName.get(accommodation.name.trim().toLowerCase()) || "",
-            ])
-          )
-        );
       }
 
       /*
@@ -530,6 +498,157 @@ export default function ClinicPage() {
         setLoading(false);
       });
   }, [id, supabase, selectedProcedures.join(",")]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadTripOptions = async () => {
+      try {
+        const { data: links, error: linksError } = await supabase
+          .from("clinic_accommodations")
+          .select("accommodation_id")
+          .eq("clinic_id", id);
+        if (linksError) throw linksError;
+
+        const accommodationIds = [...new Set((links ?? []).map((link) => String(link.accommodation_id)))];
+        if (accommodationIds.length === 0) {
+          if (!cancelled) {
+            setTripData({ clinicId: String(id), accommodations: [], loading: false, error: "" });
+          }
+          return;
+        }
+
+        const [
+          { data: propertyRows, error: propertiesError },
+          { data: imageRows, error: imagesError },
+          { data: roomRows, error: roomsError },
+          { data: transferRows, error: transfersError },
+          { data: serviceRows, error: servicesError },
+        ] = await Promise.all([
+          supabase
+            .from("accommodations")
+            .select("id, name, city, address, distance_from_clinic")
+            .in("id", accommodationIds)
+            .eq("is_active", true)
+            .order("name"),
+          supabase
+            .from("accommodation_images")
+            .select("id, accommodation_id, storage_path, caption, display_order, created_at")
+            .in("accommodation_id", accommodationIds)
+            .order("display_order", { ascending: true })
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("accommodation_rooms")
+            .select("id, accommodation_id, room_name, price_per_night, available_rooms")
+            .in("accommodation_id", accommodationIds)
+            .eq("is_active", true)
+            .gt("available_rooms", 0)
+            .order("price_per_night"),
+          supabase
+            .from("accommodation_transfers")
+            .select("id, accommodation_id, name, description, price")
+            .in("accommodation_id", accommodationIds)
+            .eq("is_active", true)
+            .order("name"),
+          supabase
+            .from("accommodation_services")
+            .select("id, accommodation_id, name, is_included, price")
+            .in("accommodation_id", accommodationIds)
+            .eq("is_active", true)
+            .order("name"),
+        ]);
+
+        if (propertiesError) throw propertiesError;
+        if (imagesError) throw imagesError;
+        if (roomsError) throw roomsError;
+
+        // Transfers and services are optional sub-lists: never fail the whole card for them.
+        const safeTransferRows = transfersError ? [] : (transferRows ?? []);
+        const safeServiceRows = servicesError ? [] : (serviceRows ?? []);
+
+        const imagesByAccommodation = new Map<string, AccommodationTripOption["images"]>();
+        (imageRows ?? []).forEach((image) => {
+          const currentImages = imagesByAccommodation.get(image.accommodation_id) ?? [];
+          currentImages.push({
+            id: String(image.id),
+            caption: image.caption,
+            publicUrl: supabase.storage
+              .from("accommodation-images")
+              .getPublicUrl(image.storage_path).data.publicUrl,
+          });
+          imagesByAccommodation.set(image.accommodation_id, currentImages);
+        });
+
+        const roomsByAccommodation = new Map<string, AccommodationTripOption["rooms"]>();
+        (roomRows ?? []).forEach((room) => {
+          const currentRooms = roomsByAccommodation.get(room.accommodation_id) ?? [];
+          currentRooms.push({
+            id: String(room.id),
+            name: room.room_name,
+            price: Number(room.price_per_night),
+            available: Number(room.available_rooms),
+          });
+          roomsByAccommodation.set(room.accommodation_id, currentRooms);
+        });
+
+        const transfersByAccommodation = new Map<string, AccommodationTripOption["transfers"]>();
+        safeTransferRows.forEach((transfer) => {
+          const currentTransfers = transfersByAccommodation.get(transfer.accommodation_id) ?? [];
+          currentTransfers.push({
+            id: String(transfer.id),
+            name: transfer.name,
+            description: transfer.description,
+            price: Number(transfer.price),
+          });
+          transfersByAccommodation.set(transfer.accommodation_id, currentTransfers);
+        });
+
+        const servicesByAccommodation = new Map<string, AccommodationTripOption["services"]>();
+        safeServiceRows.forEach((service) => {
+          const currentServices = servicesByAccommodation.get(service.accommodation_id) ?? [];
+          currentServices.push({
+            id: String(service.id),
+            name: service.name,
+            isIncluded: Boolean(service.is_included),
+            price: Number(service.price),
+          });
+          servicesByAccommodation.set(service.accommodation_id, currentServices);
+        });
+
+        const accommodations: AccommodationTripOption[] = (propertyRows ?? []).map((property) => ({
+          id: String(property.id),
+          name: property.name,
+          city: property.city,
+          address: property.address,
+          distanceFromClinic: property.distance_from_clinic === null
+            ? null
+            : String(property.distance_from_clinic),
+          images: imagesByAccommodation.get(String(property.id)) ?? [],
+          rooms: roomsByAccommodation.get(String(property.id)) ?? [],
+          services: servicesByAccommodation.get(String(property.id)) ?? [],
+          transfers: transfersByAccommodation.get(String(property.id)) ?? [],
+        }));
+
+        if (!cancelled) {
+          setTripData({ clinicId: String(id), accommodations, loading: false, error: "" });
+        }
+      } catch (loadError) {
+        console.error("loadTripOptions error:", loadError);
+        if (!cancelled) {
+          setTripData({
+            clinicId: String(id),
+            accommodations: [],
+            loading: false,
+            error: loadError instanceof Error
+              ? loadError.message
+              : "We couldn't load partner accommodation options.",
+          });
+        }
+      }
+    };
+
+    void loadTripOptions();
+    return () => { cancelled = true; };
+  }, [id, supabase]);
 
   /*
    * ============================================================
@@ -1167,7 +1286,31 @@ export default function ClinicPage() {
 
                     </div>
 
-                    {accommodations.map((accommodation) => (
+                    {currentTripData.loading && (
+                      <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+                        Loading partner accommodations...
+                      </p>
+                    )}
+
+                    {currentTripData.error && (
+                      <p role="alert" className="rounded-xl border border-destructive/30 bg-card p-5 text-sm text-destructive">
+                        We couldn&apos;t load partner accommodations: {currentTripData.error}
+                      </p>
+                    )}
+
+                    {accommodationFavoritesError && (
+                      <p role="alert" className="rounded-xl border border-destructive/30 bg-card p-4 text-sm text-destructive">
+                        {accommodationFavoritesError}
+                      </p>
+                    )}
+
+                    {!currentTripData.loading && !currentTripData.error && currentTripData.accommodations.length === 0 && (
+                      <p role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
+                        No partner accommodations are currently linked to this clinic.
+                      </p>
+                    )}
+
+                    {!currentTripData.loading && !currentTripData.error && currentTripData.accommodations.map((accommodation) => (
 
                       <div
                         key={accommodation.id}
@@ -1176,41 +1319,57 @@ export default function ClinicPage() {
 
                         <div className="relative mb-4 flex h-48 items-center justify-center overflow-hidden rounded-lg border border-border bg-soft-clay shadow-md shadow-primary/10 sm:h-64">
                           <ImageIcon size={48} strokeWidth={1.4} className="text-primary/40" aria-hidden="true" />
+                          {accommodation.images.length > 0 && (
+                            <Image
+                              src={accommodation.images[(accommodationPhotoIndexes[accommodation.id] ?? 0) % accommodation.images.length].publicUrl}
+                              alt={accommodation.images[(accommodationPhotoIndexes[accommodation.id] ?? 0) % accommodation.images.length].caption || `${accommodation.name} accommodation`}
+                              fill
+                              unoptimized
+                              sizes="(max-width: 640px) 100vw, 672px"
+                              className="object-cover"
+                              onError={(event) => { event.currentTarget.style.display = "none"; }}
+                              onLoad={(event) => { event.currentTarget.style.display = ""; }}
+                            />
+                          )}
                           <button
                             type="button"
                             aria-label={`Previous photo for ${accommodation.name}`}
+                            disabled={accommodation.images.length === 0}
                             onClick={() => setAccommodationPhotoIndexes((current) => ({
                               ...current,
-                              [accommodation.id]: ((current[accommodation.id] ?? 0) - 1 + accommodationPhotoCount) % accommodationPhotoCount,
+                              [accommodation.id]: ((current[accommodation.id] ?? 0) - 1 + accommodation.images.length) % accommodation.images.length,
                             }))}
-                            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <ChevronLeft size={20} />
                           </button>
                           <button
                             type="button"
                             aria-label={`Next photo for ${accommodation.name}`}
+                            disabled={accommodation.images.length === 0}
                             onClick={() => setAccommodationPhotoIndexes((current) => ({
                               ...current,
-                              [accommodation.id]: ((current[accommodation.id] ?? 0) + 1) % accommodationPhotoCount,
+                              [accommodation.id]: ((current[accommodation.id] ?? 0) + 1) % accommodation.images.length,
                             }))}
-                            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <ChevronRight size={20} />
                           </button>
                           <span aria-live="polite" className="absolute bottom-3 right-3 rounded-full bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground shadow-sm">
-                            {(accommodationPhotoIndexes[accommodation.id] ?? 0) + 1} / {accommodationPhotoCount}
+                            {accommodation.images.length > 0
+                              ? ((accommodationPhotoIndexes[accommodation.id] ?? 0) % accommodation.images.length) + 1
+                              : 0} / {accommodation.images.length}
                           </span>
                           <div className="absolute right-3 top-3">
                             <FavoriteButton
                               clinicName={accommodation.name}
-                              isFavorite={Boolean(accommodationDatabaseIds[accommodation.id] && favoriteAccommodationIds.has(accommodationDatabaseIds[accommodation.id]))}
-                              isPending={Boolean(accommodationDatabaseIds[accommodation.id] && pendingAccommodationIds.has(accommodationDatabaseIds[accommodation.id]))}
-                              isCheckingAccount={accommodationFavoritesLoading || !accommodationDatabaseIds[accommodation.id]}
+                              itemType="accommodation"
+                              isFavorite={favoriteAccommodationIds.has(accommodation.id)}
+                              isPending={pendingAccommodationIds.has(accommodation.id)}
+                              isCheckingAccount={accommodationFavoritesLoading}
                               isPatient={isAccommodationPatient}
                               onToggle={() => {
-                                const accommodationId = accommodationDatabaseIds[accommodation.id];
-                                if (accommodationId) void toggleAccommodationFavorite(accommodationId);
+                                void toggleAccommodationFavorite(accommodation.id);
                               }}
                             />
                           </div>
@@ -1223,7 +1382,7 @@ export default function ClinicPage() {
                           </h4>
 
                           <p className="text-sm text-muted-foreground">
-                            {accommodation.distance}
+                            {[accommodation.distanceFromClinic, accommodation.city, accommodation.address].filter(Boolean).join(" · ") || "Location not specified"}
                           </p>
 
                         </div>
@@ -1239,24 +1398,32 @@ export default function ClinicPage() {
 
                             <div className="grid sm:grid-cols-2 gap-2">
 
-                              {accommodation.roomTypes.map((room) => (
+                              {accommodation.rooms.map((room) => (
 
                                 <div
-                                  key={room.type}
+                                  key={room.id}
                                   className="p-3 rounded-lg border-2 border-border"
                                 >
 
                                   <div className="font-medium text-sm">
-                                    {room.type}
+                                    {room.name}
                                   </div>
 
                                   <div className="text-primary font-semibold text-sm">
-                                    ${room.price}/night
+                                    ${room.price.toLocaleString()}/night
+                                  </div>
+
+                                  <div className="mt-1 text-xs text-muted-foreground">
+                                    {room.available} available
                                   </div>
 
                                 </div>
 
                               ))}
+
+                              {accommodation.rooms.length === 0 && (
+                                <p className="text-sm text-muted-foreground">No rooms are currently available.</p>
+                              )}
 
                             </div>
 
@@ -1264,29 +1431,21 @@ export default function ClinicPage() {
 
                           <div>
 
-                            <p className="mb-2 text-sm text-muted-foreground">Meals</p>
+                            <p className="mb-2 text-sm text-muted-foreground">Services</p>
 
                             <div className="space-y-2">
+                              {accommodation.services.map((service) => (
+                                <div key={service.id} className="flex items-center justify-between">
+                                  <span className="text-sm">{service.name}</span>
+                                  <span className="text-primary text-sm font-semibold">
+                                    {service.isIncluded ? "Included" : `+$${service.price.toLocaleString()}`}
+                                  </span>
+                                </div>
+                              ))}
 
-                              <div className="flex items-center justify-between">
-                                <span className="text-sm">
-                                  Breakfast
-                                </span>
-
-                                <span className="text-primary text-sm font-semibold">
-                                  +$15/night
-                                </span>
-                              </div>
-
-                              <div className="flex items-center justify-between">
-                                <span className="text-sm">
-                                  Dinner
-                                </span>
-
-                                <span className="text-primary text-sm font-semibold">
-                                  +$25/night
-                                </span>
-                              </div>
+                              {accommodation.services.length === 0 && (
+                                <p className="text-sm text-muted-foreground">No additional services listed.</p>
+                              )}
 
                             </div>
 
@@ -1300,20 +1459,23 @@ export default function ClinicPage() {
                             <p className="text-sm text-muted-foreground">Transfer</p>
                           </div>
                           <div className="grid gap-2 sm:grid-cols-2">
-                            {transferOptions.map((transfer) => (
-                              <div key={transfer.type} className="rounded-lg border-2 border-border p-3">
+                            {accommodation.transfers.map((transfer) => (
+                              <div key={transfer.id} className="rounded-lg border-2 border-border p-3">
                                 <div className="flex items-start justify-between gap-3">
                                   <div>
-                                    <p className="text-sm font-medium">{transfer.type}</p>
-                                    <p className="mt-1 text-xs text-muted-foreground">{transfer.description}</p>
+                                    <p className="text-sm font-medium">{transfer.name}</p>
+                                    {transfer.description && <p className="mt-1 text-xs text-muted-foreground">{transfer.description}</p>}
                                   </div>
                                   <Car size={18} className="shrink-0 text-primary" aria-hidden="true" />
                                 </div>
                                 <p className="mt-3 text-sm font-semibold text-primary">
-                                  ${transfer.price}
+                                  ${transfer.price.toLocaleString()}
                                 </p>
                               </div>
                             ))}
+                            {accommodation.transfers.length === 0 && (
+                              <p className="text-sm text-muted-foreground">No transfer options listed.</p>
+                            )}
                           </div>
                         </div>
 
