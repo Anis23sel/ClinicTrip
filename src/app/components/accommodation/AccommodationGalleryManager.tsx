@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2, Upload } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
+import { GalleryGridSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 const supabase = createClient();
 const BUCKET_NAME = "accommodation-images";
@@ -202,7 +203,7 @@ export default function AccommodationGalleryManager({ accommodationId }: { accom
       {success && <p role="status" className="text-sm text-green-600">{success}</p>}
 
       {loading ? (
-        <p className="text-muted-foreground">Loading your photos...</p>
+        <GalleryGridSkeleton />
       ) : images.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-10 text-center">
           <ImagePlus size={36} className="mx-auto mb-3 text-muted-foreground" />

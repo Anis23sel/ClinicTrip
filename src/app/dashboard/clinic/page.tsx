@@ -12,6 +12,7 @@ import ClinicProfile from '../../components/dashboard/clinic/ClinicProfile';
 import ClinicOverview from '@/app/components/dashboard/clinic/ClinicOverview';
 import ClinicGalleryManager from '@/app/components/dashboard/clinic/ClinicGalleryManager';
 import ClinicMessages from '@/app/components/dashboard/clinic/ClinicMessages';
+import { ClinicContentSkeleton, ClinicDashboardSkeleton } from '@/app/components/dashboard/DashboardSkeletons';
 
 type Tab = 'overview' | 'profile' | 'doctors' | 'procedures' | 'accommodations' | 'gallery' | 'bookings' | 'messages';
 
@@ -243,7 +244,11 @@ function ClinicDashboardContent() {
       <header className="bg-primary px-4 py-8 text-primary-foreground">
         <div className="mx-auto max-w-7xl">
           <h1 className="text-3xl font-bold">Clinic Dashboard</h1>
-          <p className="mt-2 text-primary-foreground/80">{clinic?.clinic_name || 'Loading clinic...'}</p>
+          <div className="mt-2 text-primary-foreground/80">
+            {clinic?.clinic_name ?? (
+              <span className="inline-block h-5 w-44 rounded bg-primary-foreground/20 animate-pulse" aria-label="Loading clinic name" />
+            )}
+          </div>
         </div>
       </header>
 
@@ -263,7 +268,7 @@ function ClinicDashboardContent() {
           </aside>
 
           <div className="min-w-0 flex-1">
-            {loading && <p className="text-muted-foreground">Loading your clinic data...</p>}
+            {loading && <ClinicContentSkeleton />}
             {!loading && error && <p role="alert" className="text-destructive">{error}</p>}
             {!loading && !error && activeTab === 'overview' && clinic && <ClinicOverview clinicName={clinic.clinic_name} bookings={bookings} onNavigate={setActiveTab} />}
             {!loading && !error && activeTab === 'profile' && clinic && <ClinicProfile clinic={clinic} onSave={updateClinic} />}
@@ -286,7 +291,7 @@ function ClinicDashboardContent() {
 
 export default function ClinicDashboard() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background px-4 py-8 text-center text-muted-foreground">Loading clinic dashboard...</div>}>
+    <Suspense fallback={<ClinicDashboardSkeleton />}>
       <ClinicDashboardContent />
     </Suspense>
   );

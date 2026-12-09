@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
+import { AdminDashboardSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 type Status = "Active" | "Pending" | "Suspended";
 type DashboardTab = "overview" | "patients" | "clinics" | "accommodations" | "associations";
@@ -433,7 +434,7 @@ export default function AdminDashboard() {
   const accommodationName = (id: string) => data.accommodations.find((item) => item.id === id)?.name ?? "Accommodation removed";
 
   if (!ready) {
-    return <main className="min-h-[60vh] px-4 py-16 text-center text-muted-foreground">Loading admin dashboard...</main>;
+    return <AdminDashboardSkeleton />;
   }
   if (!accessReady) {
     return (

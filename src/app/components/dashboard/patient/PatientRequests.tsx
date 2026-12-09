@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import BookingCard from "../BookingCard";
 import { createClient } from "@/app/utils/supabase/client";
+import { CardsListSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 type RequestBooking = {
   id: string;
@@ -397,11 +398,7 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
 
       <div className="space-y-4">
 
-        {loading && (
-          <p className="text-muted-foreground">
-            Loading your consultations...
-          </p>
-        )}
+        {loading && <CardsListSkeleton />}
 
         {!loading && error && (
           <p

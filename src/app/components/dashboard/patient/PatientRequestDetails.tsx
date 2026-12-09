@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plane, BedDouble, CalendarCheck2, CalendarDays, Car, Check, CircleHelp, Clock3, Image as ImageIcon, MapPin, ShieldCheck, Stethoscope, X } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
+import { RequestDetailsSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 type RequestDetails = {
   id: string;
@@ -247,7 +248,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     ? clinicIntervalNights + (details?.recoveryDays ?? 0) + 1
     : 0;
 
-  if (loading) return <p className="py-12 text-center text-muted-foreground">Loading consultation details...</p>;
+  if (loading) return <RequestDetailsSkeleton />;
   if (error || !details) return <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive">{error || "Consultation not found."}</p>;
   const requestDetailsId = details.id;
 
@@ -323,7 +324,20 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         <article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
           <div className="mb-5 flex items-center gap-3"><span className="rounded-full bg-soft-clay p-2 text-primary"><Plane size={20} /></span><div><h3 className="text-lg font-semibold">Trip (Hotel &amp; Transfer)</h3><p className="text-sm text-muted-foreground">Choose your hotel and transfer separately</p></div></div>
           <div className="space-y-3">
-            {accommodationsLoading && <p className="py-3 text-sm text-muted-foreground">Loading available accommodations...</p>}
+            {accommodationsLoading && (
+              <div className="space-y-3 py-1">
+                {[1, 2].map((item) => (
+                  <div key={item} className="flex items-center gap-4 rounded-xl border border-border p-4 animate-pulse">
+                    <div className="h-20 w-24 shrink-0 rounded-lg bg-muted sm:h-24 sm:w-32" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-5 w-40 rounded bg-muted" />
+                      <div className="h-3 w-56 rounded bg-muted" />
+                      <div className="h-4 w-24 rounded bg-primary/20" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             {accommodationError && <p role="alert" className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{accommodationError}</p>}
             {!accommodationsLoading && !accommodationError && accommodationOptions.length === 0 && (
               <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No partner accommodations with available rooms are listed right now.</p>

@@ -6,6 +6,7 @@ import BookingDetails from "./BookingDetails";
 import BookingFilters, { type BookingFiltersValue } from "./BookingFilters";
 import BookingList from "./BookingList";
 import type { Booking, DateInput } from "./bookingTypes";
+import { CardsListSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 const supabase = createClient();
 
@@ -329,7 +330,7 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
   return (
     <section>
       <h2 className="mb-6 text-2xl font-bold">Consultation Management</h2>
-      {loading && <p className="text-muted-foreground">Loading consultations...</p>}
+      {loading && <CardsListSkeleton />}
       {!loading && error && <p role="alert" className="text-destructive">{error}</p>}
       {!loading && !error && bookings.length === 0 && <p className="text-muted-foreground">No patient consultations found for this clinic.</p>}
       {!loading && !error && bookings.length > 0 && !selectedBooking && (

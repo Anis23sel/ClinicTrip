@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import AccommodationDashboard from "@/app/components/accommodation/AccommodationDashboard";
+import { AccommodationDashboardSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 export default function AccommodationDashboardPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background px-4 py-8 text-center text-muted-foreground">Loading accommodation dashboard...</div>}>
+    <Suspense fallback={<AccommodationDashboardSkeleton />}>
       <AccommodationDashboard />
     </Suspense>
   );

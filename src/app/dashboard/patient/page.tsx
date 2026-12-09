@@ -11,6 +11,7 @@ import PatientBookingOverview from "@/app/components/dashboard/patient/PatientBo
 import PatientMessages from "@/app/components/dashboard/patient/PatientMessages";
 import PatientRequestDetails from "@/app/components/dashboard/patient/PatientRequestDetails";
 import PatientFavorites from "@/app/components/dashboard/patient/PatientFavorites";
+import { PatientDashboardSkeleton, ProfileFormSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 // Importe ton futur composant de détails ici (crée-le dans le même dossier)
 // import PatientRequestDetails from "@/app/components/dashboard/patient/PatientRequestDetails";
 
@@ -108,7 +109,7 @@ function PatientDashboardContent() {
 
         {activeTab === "profile" && (
           profileLoading ? (
-            <p className="text-muted-foreground">Loading your profile...</p>
+            <ProfileFormSkeleton />
           ) : profileError ? (
             <p role="alert" className="text-destructive">{profileError}</p>
           ) : (
@@ -122,7 +123,7 @@ function PatientDashboardContent() {
 
 export default function PatientDashboard() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background px-4 py-8 text-center text-muted-foreground">Loading patient dashboard...</div>}>
+    <Suspense fallback={<PatientDashboardSkeleton />}>
       <PatientDashboardContent />
     </Suspense>
   );

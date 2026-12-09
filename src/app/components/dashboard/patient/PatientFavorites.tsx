@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MapPin, Star } from "lucide-react";
 import FavoriteButton from "@/app/components/search/FavoriteButton";
 import { usePatientFavorites } from "@/app/components/search/usePatientFavorites";
+import { FavoritesGridSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 // This component displays a list of clinics that the patient has saved as favorites. It uses the `usePatientFavorites` hook to fetch the patient's favorite clinics and their details. The component handles different states such as loading, error, and when there are no saved clinics. Each clinic is displayed in a card format with its name, rating, location, and a button to remove it from favorites. If the user is not signed in as a patient, a message prompts them to sign in to view saved clinics.
 export default function PatientFavorites() {
@@ -11,7 +12,7 @@ export default function PatientFavorites() {
   const clinics = savedClinics.filter((clinic) => favoriteClinicIds.has(clinic.id));
 
   if (loading) {
-    return <p className="text-muted-foreground">Loading your saved clinics...</p>;
+    return <FavoritesGridSkeleton />;
   }
 
   if (error) {

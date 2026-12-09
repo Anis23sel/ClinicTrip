@@ -21,6 +21,7 @@ import {
 import { createClient } from "@/app/utils/supabase/client";
 import type { AccommodationAccount, AccommodationRoom } from "@/app/components/accommodation/types";
 import AccommodationGalleryManager from "@/app/components/accommodation/AccommodationGalleryManager";
+import { AccommodationDashboardSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 type Tab = "overview" | "property" | "rooms" | "gallery" | "reservations";
 
@@ -263,7 +264,7 @@ export default function AccommodationDashboard() {
   };
 
   if (loading) {
-    return <main className="min-h-[60vh] px-4 py-16 text-center text-muted-foreground">Opening your accommodation dashboard...</main>;
+    return <AccommodationDashboardSkeleton />;
   }
 
   if (error && !account) {

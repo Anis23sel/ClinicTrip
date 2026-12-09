@@ -5,6 +5,7 @@ import { Send, MessageSquare, Calendar, Info, DollarSign, Stethoscope, Paperclip
 import { createClient } from "@/app/utils/supabase/client";
 import BookingInquiryModal from "@/app/components/booking/BookingInquiryModal"; 
 import { maskContactInformation } from "@/app/utils/maskContactInformation";
+import { MessagesPanelSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 const supabase = createClient();
 
@@ -332,7 +333,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
   };
 
   if (loading) {
-    return <p className="text-muted-foreground">Loading messages...</p>;
+    return <MessagesPanelSkeleton />;
   }
 
   if (requests.length === 0) {
