@@ -12,6 +12,9 @@ export default function FinalDateRangePicker({
   inline = false,
   fixedStartDate = false,
   minEndDate = "",
+  twoMonths = false,
+  keepOpenAfterSelection = false,
+  formatDisplayDates = false,
 }: {
   startDate: string;
   endDate: string;
@@ -21,6 +24,9 @@ export default function FinalDateRangePicker({
   inline?: boolean;
   fixedStartDate?: boolean;
   minEndDate?: string;
+  twoMonths?: boolean;
+  keepOpenAfterSelection?: boolean;
+  formatDisplayDates?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -80,7 +86,7 @@ export default function FinalDateRangePicker({
     if (fixedStartDate) {
       if (!startDate || dateString < (minEndDate || startDate)) return;
       onChange({ startDate, endDate: dateString });
-      setOpen(false);
+      if (!keepOpenAfterSelection) setOpen(false);
       return;
     }
 
@@ -95,7 +101,7 @@ export default function FinalDateRangePicker({
     }
 
     onChange({ startDate, endDate: dateString });
-    setOpen(false);
+    if (!keepOpenAfterSelection) setOpen(false);
   };
 
   const handleClear = () => {
@@ -109,10 +115,11 @@ export default function FinalDateRangePicker({
     setOpen(false);
   };
 
+  const displayDate = (value: string) => formatDisplayDates ? formatDateForDisplay(value) : value;
   const label = startDate && endDate
-    ? `${startDate} -> ${endDate}`
+    ? `${displayDate(startDate)} -> ${displayDate(endDate)}`
     : startDate
-      ? (fixedStartDate ? "Select check-out date" : `From ${startDate}`)
+      ? (fixedStartDate ? "Select check-out date" : `From ${displayDate(startDate)}`)
       : "Select dates";
   const days = getCalendarDays(currentMonth);
   const isCurrentMonth = (date: Date) =>
@@ -128,7 +135,7 @@ export default function FinalDateRangePicker({
         className="flex h-full w-full min-w-[190px] items-center gap-2 rounded-lg border border-border bg-input-background px-3 py-3 text-sm transition-colors hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Calendar size={16} className="shrink-0 text-muted-foreground" />
-        <span className={endDate || (!fixedStartDate && startDate) ? "" : "text-muted-foreground"}>{fixedStartDate && endDate ? endDate : label}</span>
+        <span className={endDate || (!fixedStartDate && startDate) ? "" : "text-muted-foreground"}>{fixedStartDate && endDate ? displayDate(endDate) : label}</span>
         <ChevronDown size={14} className="ml-auto text-muted-foreground" />
       </button>}
 
@@ -174,18 +181,81 @@ export default function FinalDateRangePicker({
             </div>
           </div>
           <div className="mt-4 border-t border-border pt-3">
-            <DateSummary label="From" value={startDate} />
-            <DateSummary label="To" value={endDate} />
+            <DateSummary label="From" value={displayDate(startDate)} />
+            <DateSummary label="To" value={displayDate(endDate)} />
           </div>
           {(startDate || endDate) && <button type="button" onClick={handleClear} className="mt-3 text-xs text-muted-foreground hover:text-destructive">Clear dates</button>}
         </div>
       </div>}
 
       {!inline && open && (
-        <div className={inline ? "w-full max-w-[380px] rounded-xl border border-border bg-card p-4" : "absolute left-0 top-full z-30 mt-1 w-[320px] rounded-xl border border-border bg-card p-4 shadow-xl"}>
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <div className={twoMonths
+          ? "absolute left-0 top-full z-30 mt-1 w-[min(680px,calc(100vw-2rem))] rounded-xl border border-border bg-card p-4 shadow-xl"
+          : "absolute left-0 top-full z-30 mt-1 w-[320px] rounded-xl border border-border bg-card p-4 shadow-xl"}>
+          <p className="mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {title}
           </p>
+          {twoMonths ? (
+            <>
+              <div className="mb-2 grid grid-cols-2 items-center">
+                {[0, 1].map((monthOffset) => {
+                  const month = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + monthOffset, 1);
+                  return (
+                    <p key={monthOffset} className="text-center text-sm font-semibold">
+                      {month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                    </p>
+                  );
+                })}
+              </div>
+              <div className="relative">
+                <div className="absolute -top-10 inset-x-0 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={previousMonth}
+                    disabled={currentMonth.getFullYear() === today.getFullYear() && currentMonth.getMonth() === today.getMonth()}
+                    aria-label="Previous month"
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <span className="text-3xl">&#8249;</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextMonth}
+                    aria-label="Next month"
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    <span className="text-3xl">&#8250;</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {[0, 1].map((monthOffset) => {
+                    const month = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + monthOffset, 1);
+                    return (
+                      <CalendarMonth
+                        key={`${month.getFullYear()}-${month.getMonth()}`}
+                        month={month}
+                        startDate={startDate}
+                        endDate={endDate}
+                        todayString={todayString}
+                        onDateClick={handleDateClick}
+                        hideOutsideDays
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="mt-4 border-t border-border pt-3">
+                <DateSummary label="From" value={displayDate(startDate)} />
+                <DateSummary label="To" value={displayDate(endDate)} />
+              </div>
+              {(startDate || endDate) && (
+                <button type="button" onClick={handleClear} className="mt-3 text-xs text-muted-foreground hover:text-destructive">
+                  Clear dates
+                </button>
+              )}
+            </>
+          ) : (
+            <>
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -246,13 +316,15 @@ export default function FinalDateRangePicker({
           </div>
 
           <div className="mt-4 border-t border-border pt-3">
-            <DateSummary label="From" value={startDate} />
-            <DateSummary label="To" value={endDate} />
+            <DateSummary label="From" value={displayDate(startDate)} />
+            <DateSummary label="To" value={displayDate(endDate)} />
           </div>
           {(startDate || endDate) && (
             <button type="button" onClick={handleClear} className="mt-3 text-xs text-muted-foreground hover:text-destructive">
               Clear dates
             </button>
+          )}
+            </>
           )}
         </div>
       )}
@@ -275,14 +347,16 @@ function CalendarMonth({
   endDate,
   todayString,
   onDateClick,
+  hideOutsideDays = false,
 }: {
   month: Date;
   startDate: string;
   endDate: string;
   todayString: string;
   onDateClick: (date: Date) => void;
+  hideOutsideDays?: boolean;
 }) {
-  const days = getCalendarDays(month);
+  const days = hideOutsideDays ? getCalendarMonthCells(month) : getCalendarDays(month);
   const isCurrentMonth = (date: Date) => date.getMonth() === month.getMonth() && date.getFullYear() === month.getFullYear();
 
   return <div>
@@ -291,6 +365,7 @@ function CalendarMonth({
     </div>
     <div className="grid grid-cols-7 gap-y-1">
       {days.map((date, index) => {
+        if (!date) return <div key={`empty-${index}`} aria-hidden="true" />;
         const dateString = formatDate(date);
         const current = isCurrentMonth(date);
         const past = dateString < todayString;
@@ -319,6 +394,13 @@ function parseDate(value: string) {
   return year && month && day ? new Date(year, month - 1, day) : null;
 }
 
+function formatDateForDisplay(value: string) {
+  const date = parseDate(value);
+  return date
+    ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : value;
+}
+
 function getCalendarDays(month: Date) {
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
@@ -335,6 +417,21 @@ function getCalendarDays(month: Date) {
   }
   for (let day = 1; days.length % 7 !== 0; day++) {
     days.push(new Date(year, monthIndex + 1, day));
+  }
+  return days;
+}
+
+function getCalendarMonthCells(month: Date) {
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const days: (Date | null)[] = Array.from({ length: new Date(year, monthIndex, 1).getDay() }, () => null);
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    days.push(new Date(year, monthIndex, day));
+  }
+  while (days.length % 7 !== 0) {
+    days.push(null);
   }
   return days;
 }

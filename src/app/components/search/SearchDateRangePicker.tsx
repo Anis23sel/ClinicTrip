@@ -15,6 +15,9 @@ export default function SearchDateRangePicker({ value, onChange }: SearchDateRan
       endDate={value.to}
       onChange={({ startDate, endDate }) => onChange({ from: startDate, to: endDate })}
       title="Travel window"
+      twoMonths
+      keepOpenAfterSelection
+      formatDisplayDates
     />
   );
 }

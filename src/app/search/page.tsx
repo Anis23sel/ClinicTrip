@@ -34,6 +34,16 @@ function getDomainDescription(domainName: string) {
   return "Explore available treatments";
 }
 
+function formatSearchDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 // ── Main Search Page ──────────────────────────────────────────────────────────
 
 function SearchContent() {
@@ -410,7 +420,7 @@ function SearchContent() {
               )}
               {dateRange.from && (
                 <span className="px-2 py-1 bg-blush-terracotta text-primary text-xs rounded-full flex items-center gap-1">
-                  {dateRange.from}{dateRange.to ? ` → ${dateRange.to}` : ""}
+                  {formatSearchDate(dateRange.from)}{dateRange.to ? ` → ${formatSearchDate(dateRange.to)}` : ""}
                   <button onClick={() => setDateRange({ from: "", to: "" })} className="hover:text-destructive"><X size={10} /></button>
                 </span>
               )}
