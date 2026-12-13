@@ -267,7 +267,7 @@ export default function BookingCard({
   ) {
   if (booking.cancelledAt) {
     return {
-      label: "Cancelled",
+      label: "Case declined",
       color: "bg-accent text-muted-foreground",
       icon: <XCircle size={16} />,
     };
@@ -294,7 +294,7 @@ export default function BookingCard({
 
     if (booking.inquiryCompleted) {
       return {
-        label: "In Progress",
+        label: "Under review",
         color: "bg-blush-terracotta/35 text-burnt-sienna",
         icon: <Clock size={16} />,
       };

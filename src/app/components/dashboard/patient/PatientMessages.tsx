@@ -5,9 +5,25 @@ import { Send, MessageSquare, Calendar, Info, DollarSign, Stethoscope, Paperclip
 import { createClient } from "@/app/utils/supabase/client";
 import BookingInquiryModal from "@/app/components/booking/BookingInquiryModal"; 
 import { maskContactInformation } from "@/app/utils/maskContactInformation";
+import { formatMessageTimestamp } from "@/app/utils/formatMessageTimestamp";
 import { MessagesPanelSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 const supabase = createClient();
+
+type RequestStatus =
+  | "Request submitted"
+  | "Under review"
+  | "Confirmation required"
+  | "Case declined"
+  | "Confirmed";
+
+const requestStatusColors: Record<RequestStatus, string> = {
+  "Request submitted": "bg-blush-terracotta/60 text-deep-clay-brown",
+  "Under review": "bg-blush-terracotta/35 text-burnt-sienna",
+  "Confirmation required": "bg-blush-terracotta/60 text-deep-clay-brown",
+  "Case declined": "bg-accent text-muted-foreground",
+  Confirmed: "bg-primary text-primary-foreground",
+};
 
 type RequestItem = {
   id: string;
@@ -17,7 +33,7 @@ type RequestItem = {
   startDate: string;
   endDate: string;
   price: number | null;
-  status: string;
+  status: RequestStatus;
   doctor: string;
   hasUnread: boolean;
   lastMessageAt: string;
@@ -113,7 +129,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
       const { data: reqs, error: reqError } = await supabase
         .from("Patient_request")
-        .select("id, id_clinic, procedure, start_date, end_date, price, clinic_decision, patient_decision, doctor_id, created_at")
+        .select("id, id_clinic, procedure, start_date, end_date, price, inquiry_completed, clinic_decision, patient_decision, cancelled_at, doctor_id, created_at")
         .eq("id_patient", patient.id);
 
       if (reqError || !reqs) {
@@ -154,6 +170,16 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               latestTime = reqMessages[0].created_at;
             }
 
+            const status: RequestStatus = r.cancelled_at
+              ? "Case declined"
+              : r.clinic_decision && r.patient_decision
+                ? "Confirmed"
+                : r.clinic_decision
+                  ? "Confirmation required"
+                  : r.inquiry_completed
+                    ? "Under review"
+                    : "Request submitted";
+
             return {
               id: String(r.id),
               clinicName: clinic?.clinic_name || "Clinic",
@@ -162,7 +188,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               startDate: r.start_date || "Not specified",
               endDate: r.end_date || "Not specified",
               price: r.price !== null ? Number(r.price) : null,
-              status: r.clinic_decision && r.patient_decision ? "Confirmed" : "Pending",
+              status,
               doctor: "Assigned Doctor",
               hasUnread: unreadRequestIds.has(r.id),
               lastMessageAt: latestTime,
@@ -441,7 +467,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
                     {msg.content}
                   </div>
                   <span className="text-[10px] text-muted-foreground mt-1">
-                    {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {formatMessageTimestamp(msg.created_at)}
                   </span>
                 </div>
               );
@@ -522,7 +548,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
               <div className="pt-2 border-t border-border/60">
                 <p className="text-xs text-muted-foreground mb-1">Status</p>
-                <span className="inline-block px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${requestStatusColors[activeRequest.status]}`}>
                   {activeRequest.status}
                 </span>
               </div>
@@ -531,7 +557,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
           <div className="mt-6 pt-4 border-t border-border text-center">
             <a
-              href={`/bookings/${activeRequest.id}`}
+              href={`/dashboard/patient?tab=details&id=${encodeURIComponent(activeRequest.id)}`}
               className="text-xs font-medium text-primary hover:double hover:underline"
             >
               View Full Booking Page →

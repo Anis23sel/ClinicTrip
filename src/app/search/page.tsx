@@ -454,16 +454,16 @@ function SearchContent() {
                           title={value ? `${label}: ${getDomainDescription(label)}` : "Show all medical categories"}
                           aria-label={value ? `${label}: ${getDomainDescription(label)}` : "Show all medical categories"}
                           onClick={() => setFilters((current) => ({ ...current, category: value, surgeryTypes: [] }))}
-                          className={`group min-h-14 rounded-xl border-2 px-3 py-2 text-sm flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                          className={`group min-h-14 rounded-xl border-2 px-3 py-2 text-sm flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                             filters.category === value
                               ? "border-primary bg-soft-clay text-primary font-semibold shadow-sm"
                               : "border-border bg-card text-foreground hover:border-primary/60"
                           }`}
                         >
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${filters.category === value ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-soft-clay text-primary group-hover:border-primary group-hover:bg-soft-clay"}`}>
-                            <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${filters.category === value ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-soft-clay text-primary group-hover:border-primary group-hover:bg-soft-clay"}`}>
+                            <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
                           </span>
-                          <span className="text-center leading-tight">{label}</span>
+                          <span className="leading-tight">{label}</span>
                         </button>
                       ))}
                     </div>

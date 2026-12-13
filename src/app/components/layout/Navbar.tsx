@@ -379,7 +379,7 @@ export default function Navbar() {
 
   return (
     <nav className={`sticky top-0 z-50 border-b border-border bg-card transition-shadow duration-300 ${hasScrolled ? "shadow-lg shadow-black-cherry/10" : "shadow-none"}`}>
-      <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-19 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         
         {/* Logo */}
         <div className="flex items-center">
@@ -395,14 +395,14 @@ export default function Navbar() {
               key={link.href}
               href={link.href}
               aria-current={isActiveNavLink(link.href) ? "page" : undefined}
-              className={`group relative rounded-xl px-4 py-3 text-lg text-foreground transition-all duration-200 hover:-translate-y-1 hover:bg-accent hover:text-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+              className={`group relative rounded-xl px-2 py-1 text-lg text-foreground transition-all duration-200 hover:-translate-y-1 hover:bg-accent hover:text-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                 isActiveNavLink(link.href)
                   ? "font-bold text-primary"
                   : "font-bold"
               }`}
             >
               {link.label}
-              <span className={`absolute inset-x-4 -bottom-0.5 h-0.5 origin-left rounded-full bg-primary transition-transform duration-200 ${isActiveNavLink(link.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
+              <span className={`absolute inset-x-2 -bottom-0.5 h-0.5 origin-left rounded-full bg-primary transition-transform duration-200 ${isActiveNavLink(link.href) ? "scale-x-100" : "scale-x-0"}`} />
             </Link>
           ))}
 
@@ -417,13 +417,13 @@ export default function Navbar() {
 
         {/* Right: Language, Currency, Notifications, Profile */}
         <div className="hidden items-center gap-4 md:flex">
-          <div className="flex h-10 items-center gap-1 rounded-xl border border-border bg-card px-1 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
+          <div className="group relative z-10 flex h-10 w-fit items-center gap-0 rounded-xl bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
             
             {/* Language Selector */}
             <div ref={languageMenuRef} className="relative hidden h-full md:flex items-center">
               <button
                 onClick={() => setLanguageMenuOpen((prev) => !prev)}
-                className="flex h-full items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-primary hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                className="flex h-full items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all duration-200 hover:bg-accent hover:text-primary hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               >
                 <span
                   className={`fi fi-${
@@ -460,7 +460,7 @@ export default function Navbar() {
                   setLanguageMenuOpen(false);
                   setNotificationMenuOpen(false);
                 }}
-                className="flex h-full w-16 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-primary hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                className="flex h-full w-16 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition-all duration-200 hover:bg-accent hover:text-primary hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
               >
                 <span className="text-sm font-medium">
                   {currencyOptions[currency as keyof typeof currencyOptions].symbol}
@@ -485,6 +485,10 @@ export default function Navbar() {
                 </div>
               )}
             </div>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 rounded-xl border border-border transition-colors duration-200 group-hover:border-primary"
+            />
           </div>
 
           {/* Notifications Bell Dropdown */}
@@ -646,7 +650,7 @@ export default function Navbar() {
                 }`}
               >
                 {link.label}
-                <span className={`absolute inset-x-4 bottom-1 h-0.5 origin-left rounded-full bg-primary transition-transform duration-200 ${isActiveNavLink(link.href) ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"}`} />
+                <span className={`absolute inset-x-4 bottom-1 h-0.5 origin-left rounded-full bg-primary transition-transform duration-200 ${isActiveNavLink(link.href) ? "scale-x-100" : "scale-x-0"}`} />
               </Link>
             ))}
             <Link href="/search" onClick={() => setMobileMenuOpen(false)} className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-bold text-primary-foreground shadow-md transition-all hover:bg-foreground hover:shadow-lg">

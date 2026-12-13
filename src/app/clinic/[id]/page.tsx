@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, Plane, Car, BedDouble, ChevronDown, ChevronLeft, ChevronRight, Image as ImageIcon, Plus, X } from "lucide-react";
+import { MapPin, Plane, Car, BedDouble, ConciergeBell, ChevronDown, Plus, X } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import { createClient } from "@/app/utils/supabase/client";
 import ClinicGallery, { type ClinicGalleryImage } from "@/app/components/clinic/ClinicGallery";
+import ImageGallery from "@/app/components/clinic/ImageGallery";
 import FavoriteButton from "@/app/components/search/FavoriteButton";
 import { usePatientFavorites } from "@/app/components/search/usePatientFavorites";
 import { useAccommodationFavorites } from "@/app/components/search/useAccommodationFavorites";
@@ -130,7 +130,6 @@ export default function ClinicPage() {
   } = useAccommodationFavorites();
 
   const [activeTab, setActiveTab] = useState<BookingTab>("clinic");
-  const [accommodationPhotoIndexes, setAccommodationPhotoIndexes] = useState<Record<string, number>>({});
   const currentTripData = tripData.clinicId === String(id)
     ? tripData
     : { clinicId: String(id), accommodations: [], loading: true, error: "" };
@@ -952,7 +951,7 @@ export default function ClinicPage() {
 
                 {([
                   { id: "clinic", label: "Clinic" },
-                  { id: "trip", label: "Trip (Hotel & Transfer)" },
+                  { id: "trip", label: "Trip (Pass Pack)" },
                 ] as const).map((tab) => (
                   <button
                     key={tab.id}
@@ -1262,6 +1261,7 @@ export default function ClinicPage() {
                       onChange={handleDateRangeChange}
                       title="Travel window"
                       inline
+                      formatDisplayDates
                     />
 
                   </div>
@@ -1277,7 +1277,7 @@ export default function ClinicPage() {
                     <div>
 
                       <h3 className="text-xl font-semibold">
-                        Select Accommodation & Transfer
+                        Pass Pack
                       </h3>
 
                       <p className="text-sm text-muted-foreground mt-1">
@@ -1317,74 +1317,35 @@ export default function ClinicPage() {
                         className="border-2 border-border rounded-xl p-5"
                       >
 
-                        <div className="relative mb-4 flex h-48 items-center justify-center overflow-hidden rounded-lg border border-border bg-soft-clay shadow-md shadow-primary/10 sm:h-64">
-                          <ImageIcon size={48} strokeWidth={1.4} className="text-primary/40" aria-hidden="true" />
-                          {accommodation.images.length > 0 && (
-                            <Image
-                              src={accommodation.images[(accommodationPhotoIndexes[accommodation.id] ?? 0) % accommodation.images.length].publicUrl}
-                              alt={accommodation.images[(accommodationPhotoIndexes[accommodation.id] ?? 0) % accommodation.images.length].caption || `${accommodation.name} accommodation`}
-                              fill
-                              unoptimized
-                              sizes="(max-width: 640px) 100vw, 672px"
-                              className="object-cover"
-                              onError={(event) => { event.currentTarget.style.display = "none"; }}
-                              onLoad={(event) => { event.currentTarget.style.display = ""; }}
-                            />
-                          )}
-                          <button
-                            type="button"
-                            aria-label={`Previous photo for ${accommodation.name}`}
-                            disabled={accommodation.images.length === 0}
-                            onClick={() => setAccommodationPhotoIndexes((current) => ({
-                              ...current,
-                              [accommodation.id]: ((current[accommodation.id] ?? 0) - 1 + accommodation.images.length) % accommodation.images.length,
-                            }))}
-                            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <ChevronLeft size={20} />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Next photo for ${accommodation.name}`}
-                            disabled={accommodation.images.length === 0}
-                            onClick={() => setAccommodationPhotoIndexes((current) => ({
-                              ...current,
-                              [accommodation.id]: ((current[accommodation.id] ?? 0) + 1) % accommodation.images.length,
-                            }))}
-                            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/95 text-primary shadow-md transition hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <ChevronRight size={20} />
-                          </button>
-                          <span aria-live="polite" className="absolute bottom-3 right-3 rounded-full bg-card/95 px-2.5 py-1 text-xs font-medium text-foreground shadow-sm">
-                            {accommodation.images.length > 0
-                              ? ((accommodationPhotoIndexes[accommodation.id] ?? 0) % accommodation.images.length) + 1
-                              : 0} / {accommodation.images.length}
-                          </span>
-                          <div className="absolute right-3 top-3">
-                            <FavoriteButton
-                              clinicName={accommodation.name}
-                              itemType="accommodation"
-                              isFavorite={favoriteAccommodationIds.has(accommodation.id)}
-                              isPending={pendingAccommodationIds.has(accommodation.id)}
-                              isCheckingAccount={accommodationFavoritesLoading}
-                              isPatient={isAccommodationPatient}
-                              onToggle={() => {
-                                void toggleAccommodationFavorite(accommodation.id);
-                              }}
-                            />
-                          </div>
-                        </div>
-
                         <div className="mb-4">
-
                           <h4 className="font-semibold text-lg">
                             {accommodation.name}
                           </h4>
-
                           <p className="text-sm text-muted-foreground">
                             {[accommodation.distanceFromClinic, accommodation.city, accommodation.address].filter(Boolean).join(" · ") || "Location not specified"}
                           </p>
+                        </div>
 
+                        <div className="mb-4">
+                          <ImageGallery
+                            images={accommodation.images}
+                            imageLabel={accommodation.name}
+                            overlay={
+                              <div className="absolute right-3 top-3 z-10">
+                                <FavoriteButton
+                                  clinicName={accommodation.name}
+                                  itemType="accommodation"
+                                  isFavorite={favoriteAccommodationIds.has(accommodation.id)}
+                                  isPending={pendingAccommodationIds.has(accommodation.id)}
+                                  isCheckingAccount={accommodationFavoritesLoading}
+                                  isPatient={isAccommodationPatient}
+                                  onToggle={() => {
+                                    void toggleAccommodationFavorite(accommodation.id);
+                                  }}
+                                />
+                              </div>
+                            }
+                          />
                         </div>
 
                         <div className="space-y-4 border-t border-border pt-4">
@@ -1431,13 +1392,16 @@ export default function ClinicPage() {
 
                           <div>
 
-                            <p className="mb-2 text-sm text-muted-foreground">Services</p>
+                            <div className="mb-3 flex items-center gap-2">
+                              <ConciergeBell size={17} className="text-primary" aria-hidden="true" />
+                              <p className="text-sm text-muted-foreground">Services</p>
+                            </div>
 
-                            <div className="space-y-2">
+                            <div className="grid gap-2 sm:grid-cols-2">
                               {accommodation.services.map((service) => (
-                                <div key={service.id} className="flex items-center justify-between">
+                                <div key={service.id} className="flex items-center justify-between gap-3 rounded-lg border-2 border-border p-3">
                                   <span className="text-sm">{service.name}</span>
-                                  <span className="text-primary text-sm font-semibold">
+                                  <span className="shrink-0 text-sm font-semibold text-primary">
                                     {service.isIncluded ? "Included" : `+$${service.price.toLocaleString()}`}
                                   </span>
                                 </div>
@@ -1466,11 +1430,7 @@ export default function ClinicPage() {
                                     <p className="text-sm font-medium">{transfer.name}</p>
                                     {transfer.description && <p className="mt-1 text-xs text-muted-foreground">{transfer.description}</p>}
                                   </div>
-                                  <Car size={18} className="shrink-0 text-primary" aria-hidden="true" />
                                 </div>
-                                <p className="mt-3 text-sm font-semibold text-primary">
-                                  ${transfer.price.toLocaleString()}
-                                </p>
                               </div>
                             ))}
                             {accommodation.transfers.length === 0 && (

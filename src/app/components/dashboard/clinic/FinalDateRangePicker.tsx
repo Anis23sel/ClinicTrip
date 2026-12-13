@@ -142,29 +142,29 @@ export default function FinalDateRangePicker({
       {inline && <div className="w-full">
         <p className="mb-3 text-sm font-medium text-foreground">Dates</p>
         <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
-          <div className="mb-4 grid grid-cols-2 items-center gap-3 pr-16 sm:pr-20">
+          <div className="mb-4 grid grid-cols-2 items-center gap-3">
             {[0, 1].map((monthOffset) => {
               const month = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + monthOffset, 1);
-              return <p key={monthOffset} className="text-sm font-semibold text-foreground sm:text-lg">
+              return <p key={monthOffset} className="text-center text-sm font-semibold text-foreground sm:text-lg">
                 {month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
               </p>;
             })}
           </div>
           <div className="relative">
-            <div className="absolute -top-12 right-0 flex items-center gap-2 sm:-top-[3.25rem]">
+            <div className="absolute -top-12 inset-x-0 flex items-center justify-between sm:-top-[3.25rem]">
               <button
                 type="button"
                 onClick={previousMonth}
                 disabled={currentMonth.getFullYear() === today.getFullYear() && currentMonth.getMonth() === today.getMonth()}
                 aria-label="Previous month"
                 className="flex h-8 w-8 items-center justify-center rounded-md text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
-              ><span className="text-2xl leading-none">‹</span></button>
+              ><span className="text-3xl leading-none">‹</span></button>
               <button
                 type="button"
                 onClick={nextMonth}
                 aria-label="Next month"
                 className="flex h-8 w-8 items-center justify-center rounded-md text-foreground hover:bg-accent"
-              ><span className="text-2xl leading-none">›</span></button>
+              ><span className="text-3xl leading-none">›</span></button>
             </div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
               {[0, 1].map((monthOffset) => {
@@ -176,6 +176,7 @@ export default function FinalDateRangePicker({
                   endDate={endDate}
                   todayString={todayString}
                   onDateClick={handleDateClick}
+                  hideOutsideDays
                 />;
               })}
             </div>

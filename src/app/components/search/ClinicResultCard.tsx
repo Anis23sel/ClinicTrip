@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Camera, DollarSign, MapPin, Star } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Camera, DollarSign, MapPin, Star } from "lucide-react";
 import type { ClinicResult } from "./searchTypes";
 import FavoriteButton from "./FavoriteButton";
 
@@ -24,6 +25,7 @@ export default function ClinicResultCard({
   isPatient = false,
   onToggleFavorite = () => {},
 }: ClinicResultCardProps) {
+  const router = useRouter();
   /*
    * Only add procedures to the clinic URL when the patient
    * actually selected procedure filters in the search page.
@@ -111,12 +113,12 @@ export default function ClinicResultCard({
           </div>
 
           {/* Doctors */}
-          {clinic.doctors.length > 0 && (
-            <div className="mb-4 border-t border-border pt-3">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Doctors at this clinic
-              </p>
+          <div className="mb-4 border-t border-border pt-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              DOCTORS AT THIS CLINIC
+            </p>
 
+            {clinic.doctors.length > 0 ? (
               <div className="space-y-2">
                 {clinic.doctors.slice(0, 3).map((doctor) => (
                   <div
@@ -145,8 +147,12 @@ export default function ClinicResultCard({
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            ) : (
+              <p className="mb-4 text-xs text-muted-foreground italic">
+                Medical team details upon request
+              </p>
+            )}
+          </div>
 
           {/* Price + details */}
           <div className="flex items-center justify-between">
@@ -165,9 +171,17 @@ export default function ClinicResultCard({
               </span>
             </div>
 
-            <span className="text-primary font-medium text-sm">
-              View Details -&gt;
-            </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(`/clinic/${clinic.id}${query}`);
+              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity"
+            >
+              <ArrowRight size={14} />
+              View Details
+            </button>
           </div>
         </div>
       </div>

@@ -19,18 +19,73 @@ type RequestDetails = {
   finalEndDate: string | null;
   price: number | null;
   recoveryDays: number;
+  inquiryCompleted: boolean;
   clinicApproved: boolean;
   patientAccepted: boolean;
   cancelledAt: string | null;
 };
 
+type ConsultationStatus = {
+  label: "Request submitted" | "Under review" | "Confirmation required" | "Case declined" | "Confirmed";
+  color: string;
+  icon: "clock" | "check" | "declined";
+};
+
+function getConsultationStatus(details: Pick<RequestDetails, "inquiryCompleted" | "clinicApproved" | "patientAccepted" | "cancelledAt">): ConsultationStatus {
+  if (details.cancelledAt) {
+    return { label: "Case declined", color: "bg-accent text-muted-foreground", icon: "declined" };
+  }
+
+  if (details.clinicApproved && details.patientAccepted) {
+    return { label: "Confirmed", color: "bg-primary text-primary-foreground", icon: "check" };
+  }
+
+  if (details.clinicApproved) {
+    return { label: "Confirmation required", color: "bg-blush-terracotta/60 text-deep-clay-brown", icon: "check" };
+  }
+
+  if (details.inquiryCompleted) {
+    return { label: "Under review", color: "bg-blush-terracotta/35 text-burnt-sienna", icon: "clock" };
+  }
+
+  return { label: "Request submitted", color: "bg-blush-terracotta/60 text-deep-clay-brown", icon: "clock" };
+}
+
 type AccommodationOption = {
   id: string;
   name: string;
-  detail: string;
-  roomName: string;
+  city: string;
+  distanceFromClinic: string;
+  rooms: RoomOption[];
+  services: ServiceOption[];
+  transfers: TransferOption[];
+};
+
+type RoomOption = {
+  id: string;
+  name: string;
+  price: number;
+  available: number;
+};
+
+type ServiceOption = {
+  id: string;
+  name: string;
+  isIncluded: boolean;
   price: number;
 };
+
+type TransferOption = {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+};
+
+type TransferSelection =
+  | { type: "transfer"; transferId: string }
+  | { type: "not_needed" }
+  | null;
 
 type PaymentVerification = {
   firstName: string;
@@ -86,13 +141,15 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [accommodationId, setAccommodationId] = useState("");
+  const [roomId, setRoomId] = useState("");
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [accommodationOptions, setAccommodationOptions] = useState<AccommodationOption[]>([]);
   const [previewAccommodation, setPreviewAccommodation] = useState<AccommodationOption | null>(null);
   const [accommodationsLoading, setAccommodationsLoading] = useState(true);
   const [accommodationError, setAccommodationError] = useState("");
   const [accommodationNotNeeded, setAccommodationNotNeeded] = useState(true);
   const [checkOutByRequest, setCheckOutByRequest] = useState<Record<string, string>>({});
-  const [transferChoice, setTransferChoice] = useState<"needed" | "not_needed" | null>(null);
+  const [transferSelection, setTransferSelection] = useState<TransferSelection>(null);
   const [paymentVerificationOpen, setPaymentVerificationOpen] = useState(false);
   const [paymentNotice, setPaymentNotice] = useState("");
   const [verification, setVerification] = useState<PaymentVerification>({
@@ -132,7 +189,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
 
         const { data: request, error: requestError } = await supabase
           .from("Patient_request")
-          .select("id, id_clinic, id_patient, procedure, start_date, end_date, final_start_date, final_end_date, doctor_id, price, recovery_days, clinic_decision, patient_decision, cancelled_at")
+          .select("id, id_clinic, id_patient, procedure, start_date, end_date, final_start_date, final_end_date, doctor_id, price, recovery_days, inquiry_completed, clinic_decision, patient_decision, cancelled_at")
           .eq("id", requestId)
           .eq("id_patient", patient.id)
           .maybeSingle();
@@ -162,6 +219,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           finalEndDate: request.final_end_date,
           price: request.price === null ? null : Number(request.price),
           recoveryDays: Number(request.recovery_days ?? 0),
+          inquiryCompleted: request.inquiry_completed ?? false,
           clinicApproved: request.clinic_decision ?? false,
           patientAccepted: request.patient_decision ?? false,
           cancelledAt: request.cancelled_at,
@@ -179,35 +237,115 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   useEffect(() => {
     let cancelled = false;
     const loadAccommodations = async () => {
+      if (!details?.clinicId) return;
       try {
-        const [{ data: properties, error: propertyError }, { data: rooms, error: roomsError }] = await Promise.all([
+        const { data: links, error: linksError } = await supabase
+          .from("clinic_accommodations")
+          .select("accommodation_id")
+          .eq("clinic_id", details.clinicId);
+        if (linksError) throw linksError;
+
+        const accommodationIds = [...new Set((links ?? []).map((link) => String(link.accommodation_id)))];
+        if (accommodationIds.length === 0) {
+          if (!cancelled) {
+            setAccommodationOptions([]);
+            setAccommodationId("");
+            setRoomId("");
+            setSelectedServiceIds([]);
+            setAccommodationError("");
+          }
+          return;
+        }
+
+        const [
+          { data: properties, error: propertyError },
+          { data: rooms, error: roomsError },
+          { data: transfers, error: transfersError },
+          { data: services, error: servicesError },
+        ] = await Promise.all([
           supabase
             .from("accommodations")
             .select("id, name, city, distance_from_clinic")
+            .in("id", accommodationIds)
             .eq("is_active", true)
             .order("name"),
           supabase
             .from("accommodation_rooms")
             .select("id, accommodation_id, room_name, price_per_night, available_rooms")
+            .in("accommodation_id", accommodationIds)
             .eq("is_active", true)
             .gt("available_rooms", 0)
             .order("price_per_night"),
+          supabase
+            .from("accommodation_transfers")
+            .select("id, accommodation_id, name, description, price")
+            .in("accommodation_id", accommodationIds)
+            .eq("is_active", true)
+            .order("name"),
+          supabase
+            .from("accommodation_services")
+            .select("id, accommodation_id, name, is_included, price")
+            .in("accommodation_id", accommodationIds)
+            .eq("is_active", true)
+            .order("name"),
         ]);
         if (propertyError) throw propertyError;
         if (roomsError) throw roomsError;
+        if (transfersError) throw transfersError;
+        if (servicesError) throw servicesError;
 
-        const availableOptions = (properties ?? []).flatMap((property) => {
-          const location = [property.city, property.distance_from_clinic].filter(Boolean).join(" · ");
-          return (rooms ?? [])
-            .filter((room) => room.accommodation_id === property.id)
-            .map((room) => ({
-              id: room.id,
-              name: property.name,
-              detail: [room.room_name, `${room.available_rooms} available`, location].filter(Boolean).join(" · "),
-              roomName: room.room_name,
-              price: Number(room.price_per_night),
-            }));
+        const roomsByAccommodation = new Map<string, RoomOption[]>();
+        (rooms ?? []).forEach((room) => {
+          const accommodationId = String(room.accommodation_id);
+          const availableRooms = roomsByAccommodation.get(accommodationId) ?? [];
+          availableRooms.push({
+            id: String(room.id),
+            name: room.room_name,
+            price: Number(room.price_per_night),
+            available: Number(room.available_rooms),
+          });
+          roomsByAccommodation.set(accommodationId, availableRooms);
         });
+
+        const transfersByAccommodation = new Map<string, TransferOption[]>();
+        (transfers ?? []).forEach((transfer) => {
+          const accommodationId = String(transfer.accommodation_id);
+          const options = transfersByAccommodation.get(accommodationId) ?? [];
+          options.push({
+            id: String(transfer.id),
+            name: transfer.name,
+            description: transfer.description ?? "",
+            price: Number(transfer.price),
+          });
+          transfersByAccommodation.set(accommodationId, options);
+        });
+
+        const servicesByAccommodation = new Map<string, ServiceOption[]>();
+        (services ?? []).forEach((service) => {
+          const accommodationId = String(service.accommodation_id);
+          const accommodationServices = servicesByAccommodation.get(accommodationId) ?? [];
+          accommodationServices.push({
+            id: String(service.id),
+            name: service.name,
+            isIncluded: Boolean(service.is_included),
+            price: Number(service.price),
+          });
+          servicesByAccommodation.set(accommodationId, accommodationServices);
+        });
+
+        const availableOptions = (properties ?? [])
+          .map((property) => ({
+            id: String(property.id),
+            name: property.name,
+            city: property.city ?? "",
+            distanceFromClinic: property.distance_from_clinic === null
+              ? ""
+              : String(property.distance_from_clinic),
+            rooms: roomsByAccommodation.get(String(property.id)) ?? [],
+            transfers: transfersByAccommodation.get(String(property.id)) ?? [],
+            services: servicesByAccommodation.get(String(property.id)) ?? [],
+          }))
+          .filter((property) => property.rooms.length > 0);
 
         if (!cancelled) {
           setAccommodationOptions(availableOptions);
@@ -224,15 +362,24 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
     void loadAccommodations();
     const channel = supabase
       .channel("patient-accommodations")
+      .on("postgres_changes", { event: "*", schema: "public", table: "clinic_accommodations" }, () => {
+        void loadAccommodations();
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "accommodations" }, () => {
         void loadAccommodations();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_rooms" }, () => {
         void loadAccommodations();
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_transfers" }, () => {
+        void loadAccommodations();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "accommodation_services" }, () => {
+        void loadAccommodations();
+      })
       .subscribe((status) => {
         if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !cancelled) {
-          setAccommodationError("Live accommodation updates are unavailable. Refresh to reload the latest options.");
+          setAccommodationError("Live trip option updates are unavailable. Refresh to reload the latest options.");
         }
       });
 
@@ -240,7 +387,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
       cancelled = true;
       void supabase.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [details?.clinicId, supabase]);
 
   const clinicIntervalNights = daysBetween(details?.finalStartDate ?? null, details?.finalEndDate ?? null);
   const hasConfirmedInterval = clinicIntervalNights !== null && clinicIntervalNights >= 0;
@@ -251,6 +398,7 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   if (loading) return <RequestDetailsSkeleton />;
   if (error || !details) return <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive">{error || "Consultation not found."}</p>;
   const requestDetailsId = details.id;
+  const consultationStatus = getConsultationStatus(details);
 
   const checkInDate = hasConfirmedInterval ? details.finalStartDate : null;
   const minimumCheckOutDate = checkInDate
@@ -266,13 +414,21 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
   const accommodation = hasConfirmedInterval && !accommodationNotNeeded
     ? accommodationOptions.find((option) => option.id === accommodationId)
     : undefined;
+  const selectedRoom = accommodation?.rooms.find((room) => room.id === roomId);
+  const selectedServices = selectedRoom
+    ? accommodation?.services.filter((service) => selectedServiceIds.includes(service.id)) ?? []
+    : [];
   const extraNights = Math.max(0, nights - minimumNights);
   const checkOutDate = selectedCheckOutDate;
-  const accommodationTotal = accommodation ? accommodation.price * nights : 0;
-  const transferUnitPrice = 80;
+  const roomTotal = selectedRoom ? selectedRoom.price * nights : 0;
+  const serviceTotal = selectedServices.reduce((total, service) => total + (service.isIncluded ? 0 : service.price), 0) * nights;
+  const accommodationTotal = roomTotal + serviceTotal;
+  const selectedTransfer = accommodation && transferSelection?.type === "transfer"
+    ? accommodation.transfers.find((transfer) => transfer.id === transferSelection.transferId)
+    : undefined;
   const clinicTripFee = 120;
-  const transferSelected = transferChoice === "needed";
-  const transferTotal = transferSelected ? transferUnitPrice : 0;
+  const transferSelected = Boolean(selectedTransfer);
+  const transferTotal = selectedTransfer?.price ?? 0;
   const hotelPaymentTotal = accommodationTotal + transferTotal;
   const bookingAccepted = details.clinicApproved && details.patientAccepted && !details.cancelledAt;
   const lockedOptionsMessage = details.cancelledAt
@@ -315,13 +471,14 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
           <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
             <span className="text-sm text-muted-foreground">Consultation price</span><span className="font-bold text-primary">{details.price === null ? "Pending" : money(details.price)}</span>
           </div>
-          <div className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${details.clinicApproved ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>
-            {details.clinicApproved ? <Check size={15} /> : <Clock3 size={15} />}{details.clinicApproved ? "Approved by clinic" : "Awaiting clinic approval"}
+          <div className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${consultationStatus.color}`}>
+            {consultationStatus.icon === "check" ? <Check size={15} /> : consultationStatus.icon === "declined" ? <X size={15} /> : <Clock3 size={15} />}
+            {consultationStatus.label}
           </div>
         </article>
 
         <article className={`relative rounded-xl border border-border bg-card p-5 shadow-sm shadow-deep-clay-brown/5 transition-all hover:shadow-lg hover:shadow-deep-clay-brown/10 ${optionalLocked ? "pointer-events-none select-none opacity-45 grayscale" : ""}`}>
-          <div className="mb-5 flex items-center gap-3"><span className="rounded-full bg-soft-clay p-2 text-primary"><Plane size={20} /></span><div><h3 className="text-lg font-semibold">Trip (Hotel &amp; Transfer)</h3><p className="text-sm text-muted-foreground">Choose your hotel and transfer separately</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><span className="rounded-full bg-soft-clay p-2 text-primary"><Plane size={20} /></span><div><h3 className="text-lg font-semibold">Trip (Hotel &amp; Transfer)</h3><p className="text-sm text-muted-foreground">Choose a hotel, room type, services and transfer.</p></div></div>
           <div className="space-y-3">
             {accommodationsLoading && (
               <div className="space-y-3 py-1">
@@ -341,118 +498,219 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
             {!accommodationsLoading && !accommodationError && accommodationOptions.length === 0 && (
               <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No partner accommodations with available rooms are listed right now.</p>
             )}
-            {accommodationOptions.map((option) => (
-              <div
-                key={option.id}
-                className={`rounded-xl border p-3 transition-all sm:p-4 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary " : "border-border bg-card hover:border-primary/50"}`}
-              >
-                <div className={`flex items-center gap-3 rounded-lg border p-3 transition-all sm:gap-4 ${!accommodationNotNeeded && accommodationId === option.id ? "border-2 border-primary bg-soft-clay" : "border-border bg-background"}`}>
-                  <button
-                  type="button"
-                  aria-label={`Preview photo for ${option.name}`}
-                  onClick={() => setPreviewAccommodation(option)}
-                  className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background shadow-md shadow-primary/10 transition hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-24 sm:w-32"
+            {accommodationOptions.map((option) => {
+              const isSelected = !accommodationNotNeeded && accommodationId === option.id;
+              const selectedRoomForOption = isSelected
+                ? option.rooms.find((room) => room.id === roomId)
+                : undefined;
+
+              return (
+                <article
+                  key={option.id}
+                  className={`rounded-xl border p-3 transition-all sm:p-4 ${isSelected ? "border-2 border-primary" : "border-border bg-card hover:border-primary/50"}`}
                 >
-                  <ImageIcon size={28} strokeWidth={1.5} className="text-primary/50" />
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={!accommodationNotNeeded && accommodationId === option.id}
-                  disabled={!hasConfirmedInterval || accommodationsLoading}
-                  onClick={() => {
-                    setAccommodationNotNeeded(false);
-                    setAccommodationId(option.id);
-                    setTransferChoice(null);
-                  }}
-                  className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:cursor-not-allowed disabled:opacity-50 sm:gap-4"
-                >
-                  <span className="mt-1 shrink-0"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{option.name}</span>
-                    <span className="mt-1 block text-xs text-muted-foreground">{option.detail}</span>
-                    <span className="mt-3 block font-semibold text-primary">{money(option.price)} / night</span>
-                  </span>
-                  </button>
-                </div>
-                {!accommodationNotNeeded && accommodationId === option.id && accommodation && (
-                  <div className="mt-4 space-y-2 border-t border-border pt-4">
-                    <div className="rounded-lg border border-border bg-background p-3">
-                      <p className="text-sm font-medium">Agreed stay</p>
-                      <p className="mt-1 text-sm text-primary">
-                        {minimumNights} night{minimumNights === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    <label htmlFor={`accommodation-check-out-${option.id}`} className="block text-sm">
-                      Extend stay until
-                      <input
-                        id={`accommodation-check-out-${option.id}`}
-                        type="date"
-                        min={minimumCheckOutDate ?? undefined}
-                        value={checkOutDate ?? ""}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          if (!value || (minimumCheckOutDate && value < minimumCheckOutDate)) return;
-                          setCheckOutByRequest((current) => ({ ...current, [requestDetailsId]: value }));
-                        }}
-                        className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"
-                      />
-                    </label>
-                    {extraNights > 0 && (
-                      <p className="text-xs font-medium text-primary">
-                        Extended by {extraNights} night{extraNights === 1 ? "" : "s"}
-                      </p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      Agreed stay is fixed at {minimumNights} nights. Use the calendar only to extend beyond the agreed checkout date.
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Clinic-confirmed check-in: {formatDate(checkInDate)}
-                      {checkOutDate ? ` · Check-out after recovery: ${formatDate(checkOutDate)}` : ""}
-                    </p>
-                  </div>
-                )}
-                <div className={`mt-5 border-t border-border pt-5 ${!accommodationNotNeeded && accommodationId === option.id ? "" : "opacity-60"}`}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <Car size={18} className="text-primary" aria-hidden="true" />
-                    <div>
-                      <p className="text-sm font-semibold">Transfer</p>
-                      <p className="text-xs text-muted-foreground">Airport and clinic rides</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-pressed={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "needed"}
-                    disabled={accommodationNotNeeded || accommodationId !== option.id}
-                    onClick={() => setTransferChoice("needed")}
-                    className={`w-full rounded-lg border p-3 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:hover:border-border ${!accommodationNotNeeded && accommodationId === option.id && transferChoice === "needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
-                  >
-                    <span className="flex items-start gap-3">
-                      <span className="mt-1"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "needed"} /></span>
+                  <div className={`flex items-center gap-3 rounded-lg border p-3 transition-all sm:gap-4 ${isSelected ? "border-2 border-primary bg-soft-clay" : "border-border bg-background"}`}>
+                    <button
+                      type="button"
+                      aria-label={`Preview photo for ${option.name}`}
+                      onClick={() => setPreviewAccommodation(option)}
+                      className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background shadow-md shadow-primary/10 transition hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-24 sm:w-32"
+                    >
+                      <ImageIcon size={28} strokeWidth={1.5} className="text-primary/50" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      disabled={!hasConfirmedInterval || accommodationsLoading}
+                      onClick={() => {
+                        if (!isSelected) {
+                          setRoomId("");
+                          setSelectedServiceIds([]);
+                          setTransferSelection(null);
+                        }
+                        setAccommodationNotNeeded(false);
+                        setAccommodationId(option.id);
+                      }}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left disabled:cursor-not-allowed disabled:opacity-50 sm:gap-4"
+                    >
+                      <span className="mt-1 shrink-0"><SelectionRadio selected={isSelected} /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold">Complete transfer package</span>
-                        <span className="mt-1 block text-xs leading-5 text-muted-foreground">Round-trip airport pickup and daily hotel to clinic rides.</span>
-                        <span className="mt-2 block text-sm font-bold text-primary">{money(80)}</span>
+                        <span className="block font-semibold">{option.name}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {[option.city, option.distanceFromClinic].filter(Boolean).join(" · ") || "Location unavailable"}
+                        </span>
+                        <span className="mt-2 block text-sm font-medium text-primary">
+                          {option.rooms.length} room type{option.rooms.length === 1 ? "" : "s"} available
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "not_needed"}
-                    disabled={accommodationNotNeeded || accommodationId !== option.id}
-                    onClick={() => setTransferChoice("not_needed")}
-                    className={`mt-2 w-full rounded-lg border p-3 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:hover:border-border ${!accommodationNotNeeded && accommodationId === option.id && transferChoice === "not_needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
-                  >
-                    <span className="flex items-start gap-3">
-                      <span className="mt-1"><SelectionRadio selected={!accommodationNotNeeded && accommodationId === option.id && transferChoice === "not_needed"} /></span>
-                      <span>
-                        <span className="block text-sm font-semibold">Clinic transfers not needed</span>
-                        <span className="mt-1 block text-xs text-muted-foreground">I will arrange my own airport and clinic transportation.</span>
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              </div>
-            ))}
+                    </button>
+                  </div>
+
+                  {isSelected && (
+                    <div className="mt-4 space-y-5 border-t border-border pt-4">
+                      <section aria-label={`Room types at ${option.name}`}>
+                        <h4 className="mb-2 text-sm font-semibold">Choose a room type</h4>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {option.rooms.map((room) => {
+                            const selected = roomId === room.id;
+                            return (
+                              <button
+                                key={room.id}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => setRoomId(room.id)}
+                                className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-all hover:border-primary/50 ${selected ? "border-2 border-primary bg-soft-clay" : "border-border bg-background"}`}
+                              >
+                                <span className="mt-1"><SelectionRadio selected={selected} /></span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold">{room.name}</span>
+                                  <span className="mt-1 block text-xs text-muted-foreground">{room.available} available</span>
+                                </span>
+                                <span className="shrink-0 text-sm font-bold text-primary">{money(room.price)} / night</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      {selectedRoomForOption && (
+                        <div className="space-y-2">
+                          <div className="rounded-lg border border-border bg-background p-3">
+                            <p className="text-sm font-medium">Agreed stay</p>
+                            <p className="mt-1 text-sm text-primary">
+                              {minimumNights} night{minimumNights === 1 ? "" : "s"}
+                            </p>
+                          </div>
+                          <label htmlFor={`accommodation-check-out-${option.id}`} className="block text-sm">
+                            Extend stay until
+                            <input
+                              id={`accommodation-check-out-${option.id}`}
+                              type="date"
+                              min={minimumCheckOutDate ?? undefined}
+                              value={checkOutDate ?? ""}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value;
+                                if (!value || (minimumCheckOutDate && value < minimumCheckOutDate)) return;
+                                setCheckOutByRequest((current) => ({ ...current, [requestDetailsId]: value }));
+                              }}
+                              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2"
+                            />
+                          </label>
+                          {extraNights > 0 && (
+                            <p className="text-xs font-medium text-primary">
+                              Extended by {extraNights} night{extraNights === 1 ? "" : "s"}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            Agreed stay is fixed at {minimumNights} nights. Use the calendar only to extend beyond the agreed checkout date.
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Clinic-confirmed check-in: {formatDate(checkInDate)}
+                            {checkOutDate ? ` · Check-out after recovery: ${formatDate(checkOutDate)}` : ""}
+                          </p>
+                        </div>
+                      )}
+
+                      <section aria-label={`Services at ${option.name}`}>
+                        <h4 className="mb-2 text-sm font-semibold">Hotel services</h4>
+                        {option.services.length > 0 ? (
+                          <div className="space-y-2">
+                            {option.services.map((service) => {
+                              const selected = selectedServiceIds.includes(service.id);
+                              return service.isIncluded ? (
+                                <div key={service.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3">
+                                  <span className="text-sm">{service.name}</span>
+                                  <span className="shrink-0 text-sm font-semibold text-primary">Included</span>
+                                </div>
+                              ) : (
+                                <label
+                                  key={service.id}
+                                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 ${selected ? "border-primary bg-soft-clay" : "border-border bg-background"} ${!selectedRoomForOption ? "cursor-not-allowed opacity-60" : ""}`}
+                                >
+                                  <span className="flex min-w-0 items-center gap-3">
+                                    <input
+                                      type="checkbox"
+                                      checked={selected}
+                                      disabled={!selectedRoomForOption}
+                                      onChange={(event) => setSelectedServiceIds((current) =>
+                                        event.target.checked
+                                          ? [...current, service.id]
+                                          : current.filter((id) => id !== service.id)
+                                      )}
+                                      className="h-4 w-4 accent-primary"
+                                    />
+                                    <span className="text-sm">{service.name}</span>
+                                  </span>
+                                  <span className="shrink-0 text-sm font-semibold text-primary">+{money(service.price)} / night</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
+                            No hotel services are listed.
+                          </p>
+                        )}
+                        {!selectedRoomForOption && option.services.some((service) => !service.isIncluded) && (
+                          <p className="mt-2 text-xs text-muted-foreground">Choose a room type before adding paid services.</p>
+                        )}
+                      </section>
+
+                      <section className="border-t border-border pt-4" aria-label={`Transfers from ${option.name}`}>
+                        <div className="mb-3 flex items-center gap-2">
+                          <Car size={18} className="text-primary" aria-hidden="true" />
+                          <div>
+                            <h4 className="text-sm font-semibold">Transfer</h4>
+                            <p className="text-xs text-muted-foreground">Airport and clinic rides</p>
+                          </div>
+                        </div>
+                        {option.transfers.map((transfer) => {
+                          const selected = transferSelection?.type === "transfer"
+                            && transferSelection.transferId === transfer.id;
+                          return (
+                            <button
+                              key={transfer.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => setTransferSelection({ type: "transfer", transferId: transfer.id })}
+                              className={`mb-2 w-full rounded-lg border p-3 text-left transition-all hover:border-primary/50 ${selected ? "border-2 border-primary bg-soft-clay" : "border-border bg-background"}`}
+                            >
+                              <span className="flex items-start gap-3">
+                                <span className="mt-1"><SelectionRadio selected={selected} /></span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold">{transfer.name}</span>
+                                  {transfer.description && <span className="mt-1 block text-xs leading-5 text-muted-foreground">{transfer.description}</span>}
+                                  <span className="mt-2 block text-sm font-bold text-primary">{money(transfer.price)}</span>
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                        {option.transfers.length === 0 && (
+                          <p className="mb-2 rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+                            No transfer options are listed for this accommodation.
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          aria-pressed={transferSelection?.type === "not_needed"}
+                          onClick={() => setTransferSelection({ type: "not_needed" })}
+                          className={`w-full rounded-lg border p-3 text-left transition-all hover:border-primary/50 ${transferSelection?.type === "not_needed" ? "border-2 border-primary bg-soft-clay" : "border-border bg-background"}`}
+                        >
+                          <span className="flex items-start gap-3">
+                            <span className="mt-1"><SelectionRadio selected={transferSelection?.type === "not_needed"} /></span>
+                            <span>
+                              <span className="block text-sm font-semibold">Clinic transfers not needed</span>
+                              <span className="mt-1 block text-xs text-muted-foreground">I will arrange my own airport and clinic transportation.</span>
+                            </span>
+                          </span>
+                        </button>
+                      </section>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
             <button
               type="button"
               aria-pressed={accommodationNotNeeded}
@@ -460,6 +718,9 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
               onClick={() => {
                 setAccommodationNotNeeded(true);
                 setAccommodationId("");
+                setRoomId("");
+                setSelectedServiceIds([]);
+                setTransferSelection(null);
               }}
               className={`w-full rounded-xl border p-4 text-left transition-all hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50 ${accommodationNotNeeded ? "border-2 border-primary bg-soft-clay" : "border-border bg-card"}`}
             >
@@ -577,24 +838,53 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
               <BedDouble size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-deep-clay-brown">Accommodation</p>
-                <p className="text-xs text-muted-foreground">{accommodation.name} · {nights} night{nights === 1 ? "" : "s"}</p>
-                <p className="text-xs text-muted-foreground">{accommodation.roomName}</p>
+                <p className="text-xs text-muted-foreground">{accommodation.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {selectedRoom ? `${selectedRoom.name} · ${nights} night${nights === 1 ? "" : "s"}` : "Choose a room type"}
+                </p>
               </div>
             </div>
-            <span className="shrink-0 font-bold text-deep-clay-brown">{money(accommodationTotal)}</span>
+            <span className="shrink-0 font-bold text-deep-clay-brown">{selectedRoom ? money(roomTotal) : "—"}</span>
           </div>
         ) : <p className="text-sm text-muted-foreground">No hotel selected.</p>}
 
+        {selectedServices.map((service) => (
+          <div key={service.id} className="flex items-start justify-between gap-3 border-b border-border pb-3">
+            <div>
+              <p className="text-sm text-deep-clay-brown">{service.name}</p>
+              {!service.isIncluded && (
+                <p className="text-xs text-muted-foreground">
+                  {money(service.price)} × {nights} night{nights === 1 ? "" : "s"}
+                </p>
+              )}
+            </div>
+            <span className="shrink-0 font-semibold text-deep-clay-brown">{service.isIncluded ? "Included" : money(service.price * nights)}</span>
+          </div>
+        ))}
+
         {transferSelected && (
           <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-            <div className="flex gap-2"><Car size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" /><div><p className="text-sm font-semibold text-deep-clay-brown">Transfer package</p><p className="text-xs text-muted-foreground">Airport and clinic rides</p></div></div>
-            <span className="shrink-0 font-bold text-deep-clay-brown">{money(transferUnitPrice)}</span>
+            <div className="flex gap-2">
+              <Car size={19} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold text-deep-clay-brown">{selectedTransfer?.name}</p>
+                <p className="text-xs text-muted-foreground">{selectedTransfer?.description || "Transfer"}</p>
+              </div>
+            </div>
+            <span className="shrink-0 font-bold text-deep-clay-brown">{money(transferTotal)}</span>
           </div>
         )}
 
         {hotelPaymentTotal > 0 && (
           <div className="flex items-start justify-between gap-3 pt-1">
-            <div><p className="text-sm font-bold text-deep-clay-brown">Total to pay at hotel</p><p className="text-xs text-muted-foreground">({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}{transferSelected ? ` + ${money(transferUnitPrice)} ` : ""})</p></div>
+            <div>
+              <p className="text-sm font-bold text-deep-clay-brown">Total to pay at hotel</p>
+              <p className="text-xs text-muted-foreground">
+                ({selectedRoom ? `${money(selectedRoom.price)} × ${nights} nights` : "No room selected"}
+                {serviceTotal > 0 ? ` + ${money(serviceTotal)} services` : ""}
+                {transferSelected ? ` + ${money(transferTotal)} transfer` : ""})
+              </p>
+            </div>
             <span className="shrink-0 font-bold text-deep-clay-brown">{money(hotelPaymentTotal)}</span>
           </div>
         )}
@@ -650,20 +940,34 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         <span>
           <span className="block font-medium">Accommodation</span>
           <span className="mt-1 block text-xs text-muted-foreground">
-            {accommodation.name} · {nights} night{nights === 1 ? "" : "s"}
+            {accommodation.name} · {selectedRoom ? `${nights} night${nights === 1 ? "" : "s"}` : "Choose a room type"}
           </span>
           <span className="mt-1 block text-xs text-muted-foreground">
-          {accommodation.roomName}
+            {selectedRoom?.name ?? ""}
           </span>
         </span>
-        <span className="font-semibold">{money(accommodationTotal)}</span>
+        <span className="font-semibold">{selectedRoom ? money(roomTotal) : "—"}</span>
       </div>
     )}
 
+    {selectedServices.map((service) => (
+      <div key={service.id} className="flex justify-between gap-4 border-b border-border pb-4 text-sm">
+        <span>
+          <span className="block font-medium">{service.name}</span>
+          {!service.isIncluded && (
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {money(service.price)} × {nights} night{nights === 1 ? "" : "s"}
+            </span>
+          )}
+        </span>
+        <span className="font-semibold">{service.isIncluded ? "Included" : money(service.price * nights)}</span>
+      </div>
+    ))}
+
     {transferSelected && (
       <div className="flex justify-between gap-4 border-b border-border pb-4 text-sm">
-        <span className="font-medium">Transfer package</span>
-        <span className="font-semibold">{money(transferUnitPrice)}</span>
+        <span className="font-medium">{selectedTransfer?.name}</span>
+        <span className="font-semibold">{money(transferTotal)}</span>
       </div>
     )}
 
@@ -697,8 +1001,9 @@ export default function PatientRequestDetails({ requestId }: { requestId: string
         <div>
           <p className="text-sm font-semibold text-muted-foreground">Total to pay at hotel</p>
           <p className="text-xs text-muted-foreground">
-            ({accommodation ? `${money(accommodation.price)} × ${nights} nights` : "No hotel selected"}
-            {transferSelected ? ` + ${money(transferUnitPrice)} ` : ""})
+            ({selectedRoom ? `${money(selectedRoom.price)} × ${nights} nights` : "No room selected"}
+            {serviceTotal > 0 ? ` + ${money(serviceTotal)} services` : ""}
+            {transferSelected ? ` + ${money(transferTotal)} transfer` : ""})
           </p>
         </div>
         <span className="text-sm font-semibold text-muted-foreground">{money(hotelPaymentTotal)}</span>

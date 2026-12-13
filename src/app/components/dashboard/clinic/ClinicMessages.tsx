@@ -4,9 +4,25 @@ import { useEffect, useState, useRef } from "react";
 import { Send, MessageSquare, Calendar, Info, User, DollarSign, Stethoscope } from "lucide-react";
 import { createClient } from "@/app/utils/supabase/client";
 import { maskContactInformation } from "@/app/utils/maskContactInformation";
+import { formatMessageTimestamp } from "@/app/utils/formatMessageTimestamp";
 import { MessagesPanelSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 const supabase = createClient();
+
+type RequestStatus =
+  | "Request submitted"
+  | "Under review"
+  | "Confirmation required"
+  | "Case declined"
+  | "Confirmed";
+
+const requestStatusColors: Record<RequestStatus, string> = {
+  "Request submitted": "bg-blush-terracotta/60 text-deep-clay-brown",
+  "Under review": "bg-blush-terracotta/35 text-burnt-sienna",
+  "Confirmation required": "bg-blush-terracotta/60 text-deep-clay-brown",
+  "Case declined": "bg-accent text-muted-foreground",
+  Confirmed: "bg-primary text-primary-foreground",
+};
 
 type PatientRequestItem = {
   id: string;
@@ -16,7 +32,7 @@ type PatientRequestItem = {
   startDate: string;
   endDate: string;
   price: number | null;
-  status: string;
+  status: RequestStatus;
   hasUnread: boolean;
   lastMessageAt: string;
 };
@@ -87,7 +103,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
       const { data: reqs, error: reqError } = await supabase
         .from("Patient_request")
-        .select("id, id_patient, procedure, start_date, end_date, price, clinic_decision, patient_decision, created_at")
+        .select("id, id_patient, procedure, start_date, end_date, price, inquiry_completed, clinic_decision, patient_decision, cancelled_at, created_at")
         .eq("id_clinic", clinicId);
 
       if (reqError || !reqs) {
@@ -140,6 +156,16 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               latestTime = reqMessages[0].created_at;
             }
 
+            const status: RequestStatus = r.cancelled_at
+              ? "Case declined"
+              : r.clinic_decision && r.patient_decision
+                ? "Confirmed"
+                : r.clinic_decision
+                  ? "Confirmation required"
+                  : r.inquiry_completed
+                    ? "Under review"
+                    : "Request submitted";
+
             return {
               id: String(r.id),
               patientName: patientName || "Patient",
@@ -148,7 +174,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               startDate: r.start_date || "Not specified",
               endDate: r.end_date || "Not specified",
               price: r.price !== null ? Number(r.price) : null,
-              status: r.clinic_decision && r.patient_decision ? "Accepted" : "Pending",
+              status,
               hasUnread: unreadRequestIds.has(r.id),
               lastMessageAt: latestTime,
             };
@@ -392,7 +418,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
                     {msg.content}
                   </div>
                   <span className="text-[10px] text-muted-foreground mt-1">
-                    {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {formatMessageTimestamp(msg.created_at)}
                   </span>
                 </div>
               );
@@ -472,7 +498,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
               <div className="pt-2 border-t border-border/60">
                 <p className="text-xs text-muted-foreground mb-1">Status</p>
-                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${activeRequest.status === "Accepted" ? "bg-soft-clay text-primary" : "bg-accent text-muted-foreground"}`}>
+                <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${requestStatusColors[activeRequest.status]}`}>
                   {activeRequest.status}
                 </span>
               </div>
