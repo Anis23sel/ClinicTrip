@@ -1,4 +1,12 @@
-const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const EMAIL_LOCAL_PART = String.raw`[A-Z0-9_%+-]+(?:\s*\.\s*[A-Z0-9_%+-]+)*`;
+const EMAIL_AT_SEPARATOR = String.raw`\s*(?:@|\[\s*(?:at|arobase|chez)\s*\]|\(\s*(?:at|arobase|chez)\s*\)|\b(?:arobase|arobas|chez)\b)\s*`;
+const EMAIL_DOT_SEPARATOR = String.raw`\s*(?:\.\s*|\[\s*(?:dot|point)\s*\]|\(\s*(?:dot|point)\s*\)|\b(?:dot|point)\b)\s*`;
+const EMAIL_DOMAIN = String.raw`[A-Z0-9-]+(?:${EMAIL_DOT_SEPARATOR}[A-Z0-9-]+)*${EMAIL_DOT_SEPARATOR}[A-Z]{2,}`;
+const EMAIL_PATTERN = new RegExp(
+  String.raw`(?<![A-Z0-9._%+-])${EMAIL_LOCAL_PART}${EMAIL_AT_SEPARATOR}${EMAIL_DOMAIN}(?![A-Z0-9-])`,
+  "gi"
+);
+const HANDLE_PATTERN = /@[^\s@,;!?()[\]{}<>]+/g;
 const PHONE_PATTERN = /(?<!\d)(?:\+\s?|\b00\s?)?(?:\d[\s().-]*){7,}\d(?!\d)/g;
 const DATE_PATTERN =
   /^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})$/;
@@ -44,6 +52,8 @@ const KEYWORD_PATTERN = new RegExp(
 export function maskContactInformation(text: string) {
   return text
     .replace(EMAIL_PATTERN, "*****")
+    .replace(HANDLE_PATTERN, "*****")
+    .replace(/@/g, "*****")
     .replace(URL_PATTERN, "*****")
     .replace(DOMAIN_TLD_PATTERN, "*****")
     .replace(PHONE_PATTERN, (match) =>
