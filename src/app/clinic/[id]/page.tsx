@@ -795,7 +795,6 @@ export default function ClinicPage() {
                 <div className="flex gap-4 border-b border-border pb-4">
                   <div className="h-8 bg-muted rounded-lg flex-1 animate-pulse"></div>
                   <div className="h-8 bg-muted rounded-lg flex-1 animate-pulse"></div>
-                  <div className="h-8 bg-muted rounded-lg flex-1 animate-pulse"></div>
                 </div>
 
                 {/* About Section Skeleton */}
