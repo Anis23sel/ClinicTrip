@@ -1011,8 +1011,7 @@ export default function ClinicPage() {
                           : `${selectedClinicProcedures.length} procedure${selectedClinicProcedures.length === 1 ? "" : "s"} selected for your request.`}
                       </p>
 
-                      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <span className="text-sm font-medium text-foreground">Selected procedures</span>
+                      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
                         <div className="relative">
                           <button
                             type="button"
@@ -1216,6 +1215,16 @@ export default function ClinicPage() {
                     </div>
 
                     {/* DATES */}
+
+                    <div>
+                      <h3 className="text-xl font-semibold mb-3">
+                        Dates
+                      </h3>
+
+                      <p className="text-sm text-muted-foreground mb-4">
+                        Choose your availability window for your trip.
+                      </p>
+                    </div>
 
                     {selectedClinicProcedures.length > 0 && (
                       <div

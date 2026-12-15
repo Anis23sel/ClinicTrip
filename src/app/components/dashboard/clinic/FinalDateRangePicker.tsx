@@ -140,7 +140,6 @@ export default function FinalDateRangePicker({
       </button>}
 
       {inline && <div className="w-full">
-        <p className="mb-3 text-sm font-medium text-foreground">Dates</p>
         <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
           <div className="mb-4 grid grid-cols-2 items-center gap-3">
             {[0, 1].map((monthOffset) => {
