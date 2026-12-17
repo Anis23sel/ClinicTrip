@@ -1,37 +1,30 @@
 import { ArrowLeft } from "lucide-react";
-import FinalDateRangePicker from "./FinalDateRangePicker";
-import type { Booking, DateInput } from "./bookingTypes";
+import type { Booking } from "./bookingTypes";
 import { Status } from "./BookingList";
 
 type BookingDetailsProps = {
   booking: Booking;
-  dateInput?: DateInput;
   priceInput: string;
-  recoveryInput: string;
-  savingDates: boolean;
+  treatmentDaysInput: string;
   savingPrice: boolean;
-  savingRecovery: boolean;
+  savingTreatmentDays: boolean;
   accepting: boolean;
   cancelling: boolean;
   contacting: boolean;
   sending: boolean;
   subject: string;
   message: string;
-  dateError: string | null;
-  dateSuccess: string | null;
   priceError: string | null;
   priceSuccess: string | null;
-  recoveryError: string | null;
-  recoverySuccess: string | null;
+  treatmentDaysError: string | null;
+  treatmentDaysSuccess: string | null;
   sendError: string;
   sendSuccess: string;
   onBack: () => void;
-  onDateChange: (range: DateInput) => void;
-  onSaveDates: () => void;
   onPriceChange: (value: string) => void;
   onSavePrice: () => void;
-  onRecoveryChange: (value: string) => void;
-  onSaveRecovery: () => void;
+  onTreatmentDaysChange: (value: string) => void;
+  onSaveTreatmentDays: () => void;
   onContact: () => void;
   onAccept: () => void;
   onCancel: () => void;
@@ -44,33 +37,27 @@ type BookingDetailsProps = {
 
 export default function BookingDetails({
   booking,
-  dateInput,
   priceInput,
-  recoveryInput,
-  savingDates,
+  treatmentDaysInput,
   savingPrice,
-  savingRecovery,
+  savingTreatmentDays,
   accepting,
   cancelling,
   contacting,
   sending,
   subject,
   message,
-  dateError,
-  dateSuccess,
   priceError,
   priceSuccess,
-  recoveryError,
-  recoverySuccess,
+  treatmentDaysError,
+  treatmentDaysSuccess,
   sendError,
   sendSuccess,
   onBack,
-  onDateChange,
-  onSaveDates,
   onPriceChange,
   onSavePrice,
-  onRecoveryChange,
-  onSaveRecovery,
+  onTreatmentDaysChange,
+  onSaveTreatmentDays,
   onContact,
   onAccept,
   onCancel,
@@ -80,85 +67,96 @@ export default function BookingDetails({
   onSendEmail,
   onOpenMessages,
 }: BookingDetailsProps) {
+  const awaitingPatientDates = booking.clinicDecision && !booking.finalStartDate && !booking.finalEndDate;
+  const reviewingPatientDates = !booking.clinicDecision && Boolean(booking.finalStartDate && booking.finalEndDate);
+  const finalDatesSubmitted = Boolean(booking.finalStartDate && booking.finalEndDate);
+
   return (
     <div>
-      <button type="button" onClick={onBack} className="mb-5 flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
-        <ArrowLeft size={18} />
-        Back to consultations
-      </button>
-
       <section className="mb-5 rounded-lg border border-border bg-card p-6">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-5 inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-deep-clay-brown shadow-sm transition-colors hover:border-primary/30 hover:bg-soft-clay/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
+          <ArrowLeft size={17} aria-hidden="true" />
+          <span>Back to consultations</span>
+        </button>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h3 className="text-2xl font-bold">{booking.patientName}</h3>
             <p className="mt-1 text-muted-foreground">{booking.procedure || "Procedure not specified"}</p>
           </div>
-          <Status clinicDecision={booking.clinicDecision} cancelledAt={booking.cancelledAt} />
+          <Status
+            clinicDecision={booking.clinicDecision}
+            cancelledAt={booking.cancelledAt}
+            finalStartDate={booking.finalStartDate}
+            finalEndDate={booking.finalEndDate}
+          />
         </div>
       </section>
 
       <section className="mb-5 rounded-lg border border-border bg-card p-6">
         <h4 className="mb-4 text-lg font-semibold">Request Information</h4>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Metric label="Procedure" value={booking.procedure || "Not specified"} />
           <Metric label="Requested Start" value={booking.startDate || "Not specified"} />
           <Metric label="Requested End" value={booking.endDate || "Not specified"} />
-          <Metric label="Final Start" value={booking.finalStartDate || "TBD"} />
-          <Metric label="Final End" value={booking.finalEndDate || "TBD"} />
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Metric label="Assigned Doctor" value="TBD" />
+          <Metric
+            label="Patient Final Dates"
+            value={booking.finalStartDate && booking.finalEndDate
+              ? `${booking.finalStartDate} – ${booking.finalEndDate}`
+              : "Not submitted"}
+          />
+          <Metric label="Assigned Doctor" value={booking.doctorName || "Not assigned"} />
           <Metric label="Proposed Price" value={booking.price !== null ? `$${booking.price.toLocaleString()}` : "TBD"} />
+          {/* Placeholder cell keeps Treatment Duration under Patient Final Dates (4th column) */}
+          <div></div>
+          <Metric
+            label="Treatment Duration"
+            value={booking.treatmentDays > 0
+              ? `${booking.treatmentDays} day${booking.treatmentDays === 1 ? "" : "s"}`
+              : "Not set"}
+          />
         </div>
       </section>
 
-      <section className="mb-5 rounded-lg border border-border bg-card p-6">
-        <h4 className="mb-3 font-semibold">Set Final Procedure Dates</h4>
-        <p className="mb-4 text-sm text-muted-foreground">Choose the final start and end dates for the procedure. These dates will be shown to the patient.</p>
-        <FinalDateRangePicker
-          startDate={dateInput?.startDate ?? booking.finalStartDate ?? ""}
-          endDate={dateInput?.endDate ?? booking.finalEndDate ?? ""}
-          onChange={onDateChange}
-          disabled={savingDates || Boolean(booking.cancelledAt) || booking.patientDecision}
-        />
-        <button type="button" onClick={onSaveDates} disabled={savingDates || Boolean(booking.cancelledAt) || booking.patientDecision} className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
-          {savingDates ? "Saving..." : booking.finalStartDate && booking.finalEndDate ? "Update Dates" : "Set Final Dates"}
-        </button>
-        <Feedback error={dateError} success={dateSuccess} />
-      </section>
+      {!finalDatesSubmitted && !reviewingPatientDates && !awaitingPatientDates && (
+        <section className="mb-5 rounded-lg border border-border bg-card p-6">
+          <h4 className="mb-3 font-semibold">Set Treatment Price</h4>
+          <p className="mb-3 text-sm text-muted-foreground">Enter the price you want to propose to the patient.</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label htmlFor={`price-${booking.id}`} className="flex-1 text-sm font-medium">
+              Price
+              <span className="relative mt-1 block">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                <input id={`price-${booking.id}`} type="text" inputMode="decimal" value={priceInput} onChange={(event) => onPriceChange(event.target.value)} placeholder={booking.price !== null ? String(booking.price) : "Enter price"} disabled={savingPrice || Boolean(booking.cancelledAt)} className="w-full rounded-md border border-border bg-background py-2 pl-7 pr-3 outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" />
+              </span>
+            </label>
+            <button type="button" onClick={onSavePrice} disabled={savingPrice || Boolean(booking.cancelledAt)} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
+              {savingPrice ? "Saving..." : booking.price !== null ? "Update Price" : "Set Price"}
+            </button>
+          </div>
+          <Feedback error={priceError} success={priceSuccess} />
+        </section>
+      )}
 
-      <section className="mb-5 rounded-lg border border-border bg-card p-6">
-        <h4 className="mb-3 font-semibold">Set Treatment Price</h4>
-        <p className="mb-3 text-sm text-muted-foreground">Enter the price you want to propose to the patient.</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label htmlFor={`price-${booking.id}`} className="flex-1 text-sm font-medium">
-            Price
-            <span className="relative mt-1 block">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-              <input id={`price-${booking.id}`} type="text" inputMode="decimal" value={priceInput} onChange={(event) => onPriceChange(event.target.value)} placeholder={booking.price !== null ? String(booking.price) : "Enter price"} disabled={savingPrice || Boolean(booking.cancelledAt) || booking.patientDecision} className="w-full rounded-md border border-border bg-background py-2 pl-7 pr-3 outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" />
-            </span>
-          </label>
-          <button type="button" onClick={onSavePrice} disabled={savingPrice || Boolean(booking.cancelledAt) || booking.patientDecision} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
-            {savingPrice ? "Saving..." : booking.price !== null ? "Update Price" : "Set Price"}
-          </button>
-        </div>
-        <Feedback error={priceError} success={priceSuccess} />
-      </section>
-
-      <section className="mb-5 rounded-lg border border-border bg-card p-6">
-        <h4 className="mb-3 font-semibold">Set Recovery Time</h4>
-        <p className="mb-3 text-sm text-muted-foreground">Set the minimum recovery period in whole days. The patient will need at least one additional accommodation night.</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label htmlFor={`recovery-${booking.id}`} className="flex-1 text-sm font-medium">
-            Recovery days
-            <input id={`recovery-${booking.id}`} type="number" min={0} step={1} value={recoveryInput} onChange={(event) => onRecoveryChange(event.target.value)} disabled={savingRecovery || Boolean(booking.cancelledAt) || booking.patientDecision} className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" />
-          </label>
-          <button type="button" onClick={onSaveRecovery} disabled={savingRecovery || Boolean(booking.cancelledAt) || booking.patientDecision} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
-            {savingRecovery ? "Saving..." : "Save Recovery Time"}
-          </button>
-        </div>
-        <Feedback error={recoveryError} success={recoverySuccess} />
-      </section>
+      {!finalDatesSubmitted && !reviewingPatientDates && !awaitingPatientDates && (
+        <section className="mb-5 rounded-lg border border-border bg-card p-6">
+          <h4 className="mb-3 font-semibold">Set Treatment Duration</h4>
+          <p className="mb-3 text-sm text-muted-foreground">Specify the total number of days required on site for the procedure and follow-up care.</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label htmlFor={`treatment-days-${booking.id}`} className="flex-1 text-sm font-medium">
+              Treatment days
+              <input id={`treatment-days-${booking.id}`} type="number" min={0} step={1} value={treatmentDaysInput} onChange={(event) => onTreatmentDaysChange(event.target.value)} disabled={savingTreatmentDays || Boolean(booking.cancelledAt)} className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 outline-none focus:ring-2 focus:ring-primary disabled:opacity-50" />
+            </label>
+            <button type="button" onClick={onSaveTreatmentDays} disabled={savingTreatmentDays || Boolean(booking.cancelledAt)} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">
+              {savingTreatmentDays ? "Saving..." : "Save Treatment Duration"}
+            </button>
+          </div>
+          <Feedback error={treatmentDaysError} success={treatmentDaysSuccess} />
+        </section>
+      )}
 
       <div className="mb-5 flex flex-wrap gap-3">
         <button 
@@ -174,9 +172,13 @@ export default function BookingDetails({
           Contact Patient
         </button>
 
-        {!booking.clinicDecision && !booking.cancelledAt && (
+        {(!booking.clinicDecision || reviewingPatientDates) && !booking.cancelledAt && (
           <button type="button" onClick={onAccept} disabled={accepting} className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50">
-            {accepting ? "Accepting..." : "Accept consultation"}
+            {accepting
+              ? "Accepting..."
+              : booking.finalStartDate && booking.finalEndDate
+                ? "Accept final dates"
+                : "Accept consultation"}
           </button>
         )}
         {!booking.cancelledAt && !booking.clinicTripPaidAt && (
@@ -191,7 +193,7 @@ export default function BookingDetails({
         )}
         {booking.cancelledAt && (
           <p className="self-center text-sm text-muted-foreground">
-            Cancelled by {booking.cancelledBy || "a participant"} on{" "}
+            Declined by {booking.cancelledBy || "a participant"} on{" "}
             {new Date(booking.cancelledAt).toLocaleDateString()}.
           </p>
         )}

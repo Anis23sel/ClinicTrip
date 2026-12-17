@@ -45,6 +45,7 @@ type Booking = {
 
   // Price can now be null until the clinic proposes one
   price: number | null;
+  treatmentDays: number;
 
   status:
     | "confirmed"
@@ -55,7 +56,6 @@ type Booking = {
   accommodation: string | null;
   inquiryCompleted: boolean;
   clinicDecision: boolean;
-  patientDecision: boolean;
   cancelledAt: string | null;
   cancelledBy: string | null;
   clinicTripPaidAt: string | null;
@@ -112,11 +112,9 @@ export default function BookingCard({
   const [cancelling, setCancelling] =
     useState(false);
 
-  const [patientDecision, setPatientDecision] =
-    useState(booking.patientDecision);
-
-  const [accepting, setAccepting] =
-    useState(false);
+  const hasFinalDates = Boolean(
+    booking.finalStartDate && booking.finalEndDate
+  );
 
   /* Manage Booking sample accommodation data, kept for later reactivation.
   const sampleAccommodations = [
@@ -204,61 +202,6 @@ export default function BookingCard({
   };
 
   // --------------------------------------------------
-  // Accept proposal
-  // --------------------------------------------------
-
-  const handleAcceptRequest = async () => {
-    const confirmed = window.confirm(
-      "Are you sure you want to accept this proposal?"
-    );
-
-    if (!confirmed) return;
-
-    setAccepting(true);
-
-    try {
-      const response = await fetch(
-        "/api/patient-requests/accept",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-          body: JSON.stringify({
-            requestId: String(booking.id),
-          }),
-        }
-      );
-
-      const result =
-        await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error ||
-            "We could not accept this proposal."
-        );
-      }
-
-      setPatientDecision(true);
-    } catch (error) {
-      console.error(
-        "Failed to accept proposal:",
-        error
-      );
-
-      alert(
-        error instanceof Error
-          ? error.message
-          : "We could not accept this proposal."
-      );
-    } finally {
-      setAccepting(false);
-    }
-  };
-
-  // --------------------------------------------------
   // Request status
   // --------------------------------------------------
 
@@ -273,14 +216,19 @@ export default function BookingCard({
     };
   }
 
-    if (
-      booking.clinicDecision &&
-      booking.patientDecision
-    ) {
+    if (booking.clinicDecision && hasFinalDates) {
       return {
         label: "Confirmed",
         color: "bg-primary text-primary-foreground",
         icon: <CheckCircle size={16} />,
+      };
+    }
+
+    if (hasFinalDates) {
+      return {
+        label: "Under review",
+        color: "bg-blush-terracotta/35 text-burnt-sienna",
+        icon: <Clock size={16} />,
       };
     }
 
@@ -310,13 +258,12 @@ export default function BookingCard({
   const isConfirmed =
     !booking.cancelledAt &&
     booking.clinicDecision &&
-    patientDecision;
+    hasFinalDates;
 
   const requestStatus =
     getRequestStatus({
       ...booking,
       inquiryCompleted,
-      patientDecision,
     });
 
   return (
@@ -399,7 +346,7 @@ export default function BookingCard({
   {(booking.finalStartDate || booking.finalEndDate) && (
     <div className="mt-2 space-y-1">
       <p className="text-sm text-muted-foreground">
-        Final surgery dates
+        Final Dates
       </p>
 
       <p className="font-medium text-primary">
@@ -410,18 +357,27 @@ export default function BookingCard({
   )}
 </div>
 
-          {/* Price */}
+          {/* Price and Treatment Duration on same line */}
 
-          <div>
-            <p className="text-sm text-muted-foreground">
-              Price
-            </p>
-
-            <p className="font-medium text-primary">
-              {booking.price !== null
-                ? `$${booking.price.toLocaleString()}`
-                : "TBD"}
-            </p>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-baseline gap-4">
+              <div className="flex flex-col">
+                <p className="text-sm text-muted-foreground">Price</p>
+                <p className="font-medium text-primary">
+                  {booking.price !== null
+                    ? `$${booking.price.toLocaleString()}`
+                    : "TBD"}
+                </p>
+              </div>
+              {booking.treatmentDays > 0 && (
+                <div className="flex flex-col">
+                  <p className="text-sm text-muted-foreground">Treatment Duration</p>
+                  <p className="font-medium text-primary">
+                    {booking.treatmentDays} day{booking.treatmentDays === 1 ? "" : "s"}
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -441,7 +397,7 @@ export default function BookingCard({
 
         {/* Buttons */}
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => {
@@ -488,24 +444,6 @@ export default function BookingCard({
               </button>
             )}
 
-          {!booking.cancelledAt && booking.status === "pending" &&
-            inquiryCompleted &&
-            booking.clinicDecision &&
-            !patientDecision && (
-              <button
-                type="button"
-                onClick={
-                  handleAcceptRequest
-                }
-                disabled={accepting}
-                className="px-4 py-2 rounded-lg bg-green-600 text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {accepting
-                  ? "Accepting..."
-                  : "Accept proposal"}
-              </button>
-            )}
-
           {!booking.cancelledAt && !booking.clinicTripPaidAt && (
             <button
               type="button"
@@ -526,10 +464,22 @@ export default function BookingCard({
             </p>
           )}
         </div>
+        {!booking.cancelledAt && booking.clinicDecision &&
+          !hasFinalDates && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Add your final procedure dates in View Details. The clinic will then confirm them.
+            </p>
+          )}
+        {!booking.cancelledAt && !booking.clinicDecision &&
+          booking.finalStartDate && booking.finalEndDate && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Waiting for the clinic to confirm your final dates.
+            </p>
+          )}
 
         {/* Manage Booking temporarily disabled
         {booking.clinicDecision &&
-          patientDecision && (
+          booking.finalStartDate && booking.finalEndDate && (
             <div className="mt-4">
               <button
                 onClick={() =>

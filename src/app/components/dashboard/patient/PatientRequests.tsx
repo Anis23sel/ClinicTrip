@@ -15,11 +15,11 @@ type RequestBooking = {
   date: string;
   location: string;
   price: number | null;
+  treatmentDays: number;
   status: "pending" | "cancelled";
   accommodation: string | null;
   inquiryCompleted: boolean;
   clinicDecision: boolean;
-  patientDecision: boolean;
   finalStartDate: string | null;
   finalEndDate: string | null;
   cancelledAt: string | null;
@@ -50,9 +50,10 @@ function formatRequestDate(
 
 function getConsultationStatusPriority(request: RequestBooking) {
   if (request.cancelledAt) return 4;
-  if (request.clinicDecision && request.patientDecision) return 0;
-  if (request.clinicDecision) return 1;
-  if (request.inquiryCompleted) return 2;
+  if (request.clinicDecision && request.finalStartDate && request.finalEndDate) return 0;
+  if (request.finalStartDate && request.finalEndDate) return 1;
+  if (request.clinicDecision) return 2;
+  if (request.inquiryCompleted) return 1;
   return 3;
 }
 
@@ -148,9 +149,9 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
               final_end_date,
               inquiry_completed,
               clinic_decision,
-              patient_decision,
               doctor_id,
               price,
+              treatment_days,
               cancelled_at,
               cancelled_by,
               clinictrip_paid_at
@@ -285,7 +286,7 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
                 request.final_start_date || null,
 
               finalEndDate:
-               request.final_end_date || null,
+                request.final_end_date || null,
 
               date: formatRequestDate(
                 request.start_date,
@@ -325,6 +326,7 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
                 request.price !== undefined
                   ? Number(request.price)
                   : null,
+              treatmentDays: Number(request.treatment_days ?? 0),
 
               status: request.cancelled_at ? "cancelled" : "pending",
 
@@ -338,9 +340,6 @@ export default function PatientRequests({ onOpenMessages, onViewDetails }: Patie
                 request.clinic_decision ??
                 false,
 
-              patientDecision:
-                request.patient_decision ??
-                false,
               cancelledAt: request.cancelled_at,
               cancelledBy: request.cancelled_by,
               clinicTripPaidAt: request.clinictrip_paid_at,

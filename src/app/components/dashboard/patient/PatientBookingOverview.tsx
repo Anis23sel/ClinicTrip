@@ -131,7 +131,7 @@ export default function PatientBookingOverview() {
 
       <div className="mt-4 flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
         <CheckCircle2 className="mt-0.5 shrink-0 text-green-600" size={18} />
-        Your final surgery dates are confirmed. Review your invoices before completing payment.
+        Your final Dates are confirmed. Review your invoices before completing payment.
       </div>
     </section>
   );

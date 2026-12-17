@@ -216,7 +216,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "We could not load the clinic's recovery estimates." }, { status: 500 });
     }
 
-    const recoveryDays = Math.max(0, ...(clinicProcedureRows || []).map((procedure) => procedure.recovery_days ?? 0));
+    const treatmentDays = Math.max(0, ...(clinicProcedureRows || []).map((procedure) => procedure.recovery_days ?? 0));
 
     const insertData: {
       id_patient: string;
@@ -224,7 +224,7 @@ export async function POST(request: Request) {
       procedure: string;
       start_date: string | null;
       end_date: string | null;
-      recovery_days: number;
+      treatment_days: number;
       doctor_id?: string | null;
     } = {
       id_patient: patientId,
@@ -232,7 +232,7 @@ export async function POST(request: Request) {
       procedure: procedureValue,
       start_date: startDate,
       end_date: endDate,
-      recovery_days: recoveryDays,
+      treatment_days: treatmentDays,
     };
 
   

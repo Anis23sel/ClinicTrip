@@ -5,7 +5,7 @@ import { createClient } from "@/app/utils/supabase/client";
 import BookingDetails from "./BookingDetails";
 import BookingFilters, { type BookingFiltersValue } from "./BookingFilters";
 import BookingList from "./BookingList";
-import type { Booking, DateInput } from "./bookingTypes";
+import type { Booking } from "./bookingTypes";
 import { CardsListSkeleton } from "@/app/components/dashboard/DashboardSkeletons";
 
 const supabase = createClient();
@@ -36,14 +36,10 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
   const [savingPrice, setSavingPrice] = useState<string | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
   const [priceSuccess, setPriceSuccess] = useState<string | null>(null);
-  const [recoveryInputs, setRecoveryInputs] = useState<Record<string, string>>({});
-  const [savingRecovery, setSavingRecovery] = useState<string | null>(null);
-  const [recoveryError, setRecoveryError] = useState<string | null>(null);
-  const [recoverySuccess, setRecoverySuccess] = useState<string | null>(null);
-  const [dateInputs, setDateInputs] = useState<Record<string, DateInput>>({});
-  const [savingDates, setSavingDates] = useState<string | null>(null);
-  const [dateError, setDateError] = useState<string | null>(null);
-  const [dateSuccess, setDateSuccess] = useState<string | null>(null);
+  const [treatmentDaysInputs, setTreatmentDaysInputs] = useState<Record<string, string>>({});
+  const [savingTreatmentDays, setSavingTreatmentDays] = useState<string | null>(null);
+  const [treatmentDaysError, setTreatmentDaysError] = useState<string | null>(null);
+  const [treatmentDaysSuccess, setTreatmentDaysSuccess] = useState<string | null>(null);
   const [filters, setFilters] = useState<BookingFiltersValue>({
     name: "",
     surgery: "",
@@ -71,7 +67,7 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
       try {
         const { data: rows, error: requestError } = await supabase
           .from("Patient_request")
-          .select("id, id_patient, start_date, end_date, final_start_date, final_end_date, procedure, inquiry_completed, clinic_decision, patient_decision, price, recovery_days, cancelled_at, cancelled_by, clinictrip_paid_at")
+          .select("id, id_patient, start_date, end_date, final_start_date, final_end_date, doctor_id, procedure, inquiry_completed, clinic_decision, patient_decision, price, treatment_days, cancelled_at, cancelled_by, clinictrip_paid_at")
           .eq("id_clinic", clinicId)
           .order("created_at", { ascending: false });
         if (requestError) throw requestError;
@@ -88,9 +84,24 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
             email: patient.email || "",
           }])
         );
+        const doctorIds = [...new Set((rows || []).map((row) => row.doctor_id).filter(Boolean))];
+        const { data: doctorRows, error: doctorError } = doctorIds.length
+          ? await supabase
+              .from("doctors")
+              .select("id, first_name, last_name")
+              .in("id", doctorIds)
+          : { data: [], error: null };
+        if (doctorError) throw doctorError;
+        const doctorMap = new Map(
+          (doctorRows || []).map((doctor) => [
+            String(doctor.id),
+            `${doctor.first_name || ""} ${doctor.last_name || ""}`.trim() || "Doctor",
+          ])
+        );
 
         setBookings((rows || []).map((row) => {
           const patient = patientMap.get(String(row.id_patient));
+          const doctorId = row.doctor_id ? String(row.doctor_id) : null;
           return {
             id: String(row.id),
             patientName: patient?.name || "Patient",
@@ -100,11 +111,13 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
             endDate: row.end_date,
             finalStartDate: row.final_start_date,
             finalEndDate: row.final_end_date,
+            doctorId,
+            doctorName: doctorId ? doctorMap.get(doctorId) || null : null,
             inquiryCompleted: row.inquiry_completed ?? false,
             clinicDecision: row.clinic_decision ?? false,
             patientDecision: row.patient_decision ?? false,
             price: row.price !== null && row.price !== undefined ? Number(row.price) : null,
-            recoveryDays: Number(row.recovery_days ?? 0),
+            treatmentDays: Number(row.treatment_days ?? 0),
             firstClinicContactAt: null,
             cancelledAt: row.cancelled_at,
             cancelledBy: row.cancelled_by,
@@ -124,10 +137,8 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
   const clearFeedback = () => {
     setPriceError(null);
     setPriceSuccess(null);
-    setRecoveryError(null);
-    setRecoverySuccess(null);
-    setDateError(null);
-    setDateSuccess(null);
+    setTreatmentDaysError(null);
+    setTreatmentDaysSuccess(null);
   };
 
   const handleManageRequest = (booking: Booking) => {
@@ -160,7 +171,14 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
     setPriceError(null);
     setPriceSuccess(null);
     try {
-      const { error: updateError } = await supabase.from("Patient_request").update({ price }).eq("id", booking.id).eq("id_clinic", clinicId);
+      const { error: updateError } = await supabase
+        .from("Patient_request")
+        .update({ price })
+        .eq("id", booking.id)
+        .eq("id_clinic", clinicId)
+        .eq("clinic_decision", false)
+        .is("final_start_date", null)
+        .is("final_end_date", null);
       if (updateError) throw updateError;
       setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, price } : item));
       setPriceInputs((current) => ({ ...current, [booking.id]: "" }));
@@ -173,72 +191,45 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
     }
   };
 
-  const handleRecoveryChange = (bookingId: string, value: string) => {
+  const handleTreatmentDaysChange = (bookingId: string, value: string) => {
     if (!/^\d*$/.test(value)) return;
-    setRecoveryInputs((current) => ({ ...current, [bookingId]: value }));
-    setRecoveryError(null);
-    setRecoverySuccess(null);
+    setTreatmentDaysInputs((current) => ({ ...current, [bookingId]: value }));
+    setTreatmentDaysError(null);
+    setTreatmentDaysSuccess(null);
   };
 
-  const handleSaveRecovery = async (booking: Booking) => {
-    const inputValue = recoveryInputs[booking.id] ?? String(booking.recoveryDays);
-    if (!inputValue.trim()) return setRecoveryError("Please enter recovery time in days.");
-    const recoveryDays = Number(inputValue);
-    if (!Number.isSafeInteger(recoveryDays) || recoveryDays < 0) {
-      return setRecoveryError("Recovery time must be a whole number of days, zero or more.");
+  const handleSaveTreatmentDays = async (booking: Booking) => {
+    const inputValue = treatmentDaysInputs[booking.id] ?? String(booking.treatmentDays);
+    if (!inputValue.trim()) return setTreatmentDaysError("Please enter treatment duration in days.");
+    const treatmentDays = Number(inputValue);
+    if (!Number.isSafeInteger(treatmentDays) || treatmentDays < 0) {
+      return setTreatmentDaysError("Treatment duration must be a whole number of days, zero or more.");
     }
 
-    setSavingRecovery(booking.id);
-    setRecoveryError(null);
-    setRecoverySuccess(null);
+    setSavingTreatmentDays(booking.id);
+    setTreatmentDaysError(null);
+    setTreatmentDaysSuccess(null);
     try {
       const { error: updateError } = await supabase
         .from("Patient_request")
-        .update({ recovery_days: recoveryDays })
+        .update({ treatment_days: treatmentDays })
         .eq("id", booking.id)
-        .eq("id_clinic", clinicId);
+        .eq("id_clinic", clinicId)
+        .eq("clinic_decision", false)
+        .is("final_start_date", null)
+        .is("final_end_date", null);
       if (updateError) throw updateError;
 
       setBookings((current) => current.map((item) =>
-        item.id === booking.id ? { ...item, recoveryDays } : item
+        item.id === booking.id ? { ...item, treatmentDays } : item
       ));
-      setRecoveryInputs((current) => ({ ...current, [booking.id]: String(recoveryDays) }));
-      setRecoverySuccess("Recovery time saved successfully.");
+      setTreatmentDaysInputs((current) => ({ ...current, [booking.id]: String(treatmentDays) }));
+      setTreatmentDaysSuccess("Treatment duration saved successfully.");
     } catch (updateError) {
-      console.error("Failed to update recovery time:", updateError);
-      setRecoveryError(updateError instanceof Error ? updateError.message : "We could not update recovery time.");
+      console.error("Failed to update treatment duration:", updateError);
+      setTreatmentDaysError(updateError instanceof Error ? updateError.message : "We could not update treatment duration.");
     } finally {
-      setSavingRecovery(null);
-    }
-  };
-
-  const handleDateChange = (bookingId: string, range: DateInput) => {
-    setDateInputs((current) => ({ ...current, [bookingId]: range }));
-    setDateError(null);
-    setDateSuccess(null);
-  };
-
-  const handleSaveDates = async (booking: Booking) => {
-    const input = dateInputs[booking.id];
-    const startDate = input?.startDate ?? "";
-    const endDate = input?.endDate ?? "";
-    if (!startDate || !endDate) return setDateError("Please select both a start date and an end date.");
-    if (endDate < startDate) return setDateError("End date cannot be before the start date.");
-
-    setSavingDates(booking.id);
-    setDateError(null);
-    setDateSuccess(null);
-    try {
-      const { error: updateError } = await supabase.from("Patient_request").update({ final_start_date: startDate, final_end_date: endDate }).eq("id", booking.id).eq("id_clinic", clinicId);
-      if (updateError) throw updateError;
-      setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, finalStartDate: startDate, finalEndDate: endDate } : item));
-      setDateInputs((current) => ({ ...current, [booking.id]: { startDate: "", endDate: "" } }));
-      setDateSuccess("Final procedure dates saved successfully.");
-    } catch (updateError) {
-      console.error("Failed to update final dates:", updateError);
-      setDateError(updateError instanceof Error ? updateError.message : "We could not update the final dates.");
-    } finally {
-      setSavingDates(null);
+      setSavingTreatmentDays(null);
     }
   };
 
@@ -351,33 +342,27 @@ export default function ClinicBookings({ clinicId, onOpenMessages }: ClinicBooki
       {!loading && !error && selectedBooking && (
         <BookingDetails
           booking={selectedBooking}
-          dateInput={dateInputs[selectedBooking.id]}
           priceInput={priceInputs[selectedBooking.id] ?? ""}
-          recoveryInput={recoveryInputs[selectedBooking.id] ?? String(selectedBooking.recoveryDays)}
-          savingDates={savingDates === selectedBooking.id}
+          treatmentDaysInput={treatmentDaysInputs[selectedBooking.id] ?? String(selectedBooking.treatmentDays)}
           savingPrice={savingPrice === selectedBooking.id}
-          savingRecovery={savingRecovery === selectedBooking.id}
+          savingTreatmentDays={savingTreatmentDays === selectedBooking.id}
           accepting={accepting === selectedBooking.id}
           cancelling={cancelling === selectedBooking.id}
           contacting={contact.bookingId === selectedBooking.id}
           sending={sending}
           subject={contact.subject}
           message={contact.message}
-          dateError={dateError}
-          dateSuccess={dateSuccess}
           priceError={priceError}
           priceSuccess={priceSuccess}
-          recoveryError={recoveryError}
-          recoverySuccess={recoverySuccess}
+          treatmentDaysError={treatmentDaysError}
+          treatmentDaysSuccess={treatmentDaysSuccess}
           sendError={sendError}
           sendSuccess={sendSuccess}
           onBack={handleBackToRequests}
-          onDateChange={(range) => handleDateChange(selectedBooking.id, range)}
-          onSaveDates={() => handleSaveDates(selectedBooking)}
           onPriceChange={(value) => handlePriceChange(selectedBooking.id, value)}
           onSavePrice={() => handleSavePrice(selectedBooking)}
-          onRecoveryChange={(value) => handleRecoveryChange(selectedBooking.id, value)}
-          onSaveRecovery={() => handleSaveRecovery(selectedBooking)}
+          onTreatmentDaysChange={(value) => handleTreatmentDaysChange(selectedBooking.id, value)}
+          onSaveTreatmentDays={() => handleSaveTreatmentDays(selectedBooking)}
           onContact={() => openContactForm(selectedBooking)}
           onAccept={() => handleAcceptRequest(selectedBooking)}
           onCancel={() => handleCancelRequest(selectedBooking)}

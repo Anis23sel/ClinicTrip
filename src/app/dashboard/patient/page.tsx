@@ -95,13 +95,15 @@ function PatientDashboardContent() {
         
         {activeTab === "details" && (
           <div>
-            <button 
-              onClick={() => router.push("/dashboard/patient?tab=consultations")} 
-              className="mb-4 text-sm text-primary underline hover:opacity-80"
-            >
-              &larr; Back to consultations
-            </button>
             <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+              <button
+                type="button"
+                onClick={() => router.push("/dashboard/patient?tab=consultations")}
+                className="mb-5 inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-deep-clay-brown shadow-sm transition-colors hover:border-primary/30 hover:bg-soft-clay/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              >
+                <ArrowLeft size={17} aria-hidden="true" />
+                <span>Back to consultations</span>
+              </button>
               <PatientRequestDetails key={detailsId ?? "none"} requestId={detailsId} />
             </div>
           </div>
@@ -128,3 +130,4 @@ export default function PatientDashboard() {
     </Suspense>
   );
 }
+import { ArrowLeft } from "lucide-react";

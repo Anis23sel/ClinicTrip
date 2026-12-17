@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       await supabase
         .from("Patient_request")
         .select(
-          "id, id_patient, clinic_decision, patient_decision, cancelled_at"
+          "id, id_patient, clinic_decision, patient_decision, final_start_date, final_end_date, cancelled_at"
         )
         .eq("id", requestId)
         .single();
@@ -146,6 +146,23 @@ export async function POST(request: Request) {
           error:
             "You have already accepted this request.",
         },
+        { status: 400 }
+      );
+    }
+
+    if (!patientRequest.final_start_date || !patientRequest.final_end_date) {
+      return NextResponse.json(
+        {
+          error:
+            "Set your final procedure dates in the consultation details before accepting the proposal.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (patientRequest.final_end_date < patientRequest.final_start_date) {
+      return NextResponse.json(
+        { error: "The final end date cannot be before the final start date." },
         { status: 400 }
       );
     }

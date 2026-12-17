@@ -14,9 +14,10 @@ type Props = {
   images: GalleryImage[];
   imageLabel: string;
   overlay?: ReactNode;
+  compact?: boolean;
 };
 
-export default function ImageGallery({ images, imageLabel, overlay }: Props) {
+export default function ImageGallery({ images, imageLabel, overlay, compact = false }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const selectedImage = images[selectedIndex];
@@ -33,7 +34,7 @@ export default function ImageGallery({ images, imageLabel, overlay }: Props) {
   return (
     <>
       <div className="space-y-3">
-        <div className="relative h-80 overflow-hidden rounded-xl border border-border bg-soft-clay shadow-md shadow-primary/10 sm:h-96">
+        <div className={`relative overflow-hidden rounded-xl border border-border bg-soft-clay shadow-md shadow-primary/10 ${compact ? "h-52 sm:h-56" : "h-80 sm:h-96"}`}>
           {selectedImage ? (
             <button
               type="button"
@@ -46,7 +47,7 @@ export default function ImageGallery({ images, imageLabel, overlay }: Props) {
                 alt={selectedImage.caption || imageLabel}
                 fill
                 unoptimized
-                sizes="(max-width: 640px) 100vw, 672px"
+                sizes={compact ? "(max-width: 1024px) 100vw, 420px" : "(max-width: 640px) 100vw, 672px"}
                 className="object-cover"
               />
             </button>
@@ -95,7 +96,7 @@ export default function ImageGallery({ images, imageLabel, overlay }: Props) {
                 onClick={() => setSelectedIndex(index)}
                 aria-label={`Show ${imageLabel} photo ${index + 1}`}
                 aria-current={index === selectedIndex ? "true" : undefined}
-                className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-[4.5rem] sm:w-28 ${
+                className={`relative shrink-0 overflow-hidden rounded-lg border-2 transition ${compact ? "h-12 w-16 sm:h-14 sm:w-20" : "h-16 w-24 sm:h-[4.5rem] sm:w-28"} ${
                   index === selectedIndex
                     ? "border-primary opacity-100"
                     : "border-transparent opacity-70 hover:opacity-100"

@@ -16,8 +16,8 @@ type ClinicBookingRecord = {
   procedure: string | null;
   startDate: string | null;
   finalStartDate: string | null;
+  finalEndDate: string | null;
   clinicDecision: boolean;
-  patientDecision: boolean;
   price: number | null;
 };
 
@@ -41,7 +41,9 @@ function getBookingDate(booking: ClinicBookingRecord) {
 
 export default function ClinicOverview({ clinicName, bookings, onNavigate }: Props) {
   const pending = bookings.filter((booking) => !booking.clinicDecision).length;
-  const confirmed = bookings.filter((booking) => booking.clinicDecision && booking.patientDecision).length;
+  const confirmed = bookings.filter((booking) =>
+    booking.clinicDecision && booking.finalStartDate && booking.finalEndDate
+  ).length;
   const upcoming = bookings
     .filter((booking) => {
       const date = getBookingDate(booking);
@@ -66,7 +68,7 @@ export default function ClinicOverview({ clinicName, bookings, onNavigate }: Pro
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="New requests" value={String(bookings.length)} detail="All consultation requests" icon={ClipboardList} tone="primary" />
         <StatCard label="Pending review" value={String(pending)} detail="Need your attention" icon={Clock3} />
-        <StatCard label="Confirmed bookings" value={String(confirmed)} detail="Accepted by both sides" icon={CheckCircle2} />
+        <StatCard label="Confirmed bookings" value={String(confirmed)} detail="Clinic-confirmed procedure dates" icon={CheckCircle2} />
       </div>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">

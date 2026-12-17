@@ -384,6 +384,92 @@ export function RequestDetailsSkeleton() {
   );
 }
 
+export function ReservationPageSkeleton() {
+  return (
+    <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8" aria-label="Loading reservation">
+      <div className="mb-6 flex items-center justify-between">
+        <div className="space-y-2">
+          <div className="h-3 w-36 rounded bg-muted animate-pulse" />
+          <div className="h-8 w-64 rounded-md bg-muted animate-pulse" />
+        </div>
+        <div className="h-9 w-20 rounded-lg border border-border bg-card animate-pulse" />
+      </div>
+
+      <div className="mb-6 rounded-2xl border border-border bg-card px-5 py-5 sm:px-7">
+        <div className="grid grid-cols-3 items-center">
+          {[1, 2, 3].map((step) => (
+            <div
+              key={step}
+              className={`flex items-center ${step === 2 ? "justify-center" : step === 3 ? "justify-end" : "justify-start"}`}
+            >
+              {step > 1 && step === 2 && <div className="h-px w-full bg-primary/20 animate-pulse" />}
+              <div
+                className={`mx-2 h-8 w-8 shrink-0 rounded-full animate-pulse ${
+                  step === 1 || step === 2 ? "bg-primary/30" : "border-2 border-border bg-card"
+                }`}
+              />
+              {step < 3 && <div className="h-px w-full bg-primary/20 animate-pulse" />}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          {[1, 2].map((card) => (
+            <div key={card} className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="flex items-center gap-3 border-b border-border bg-soft-clay/40 px-5 py-3">
+                <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
+                <div className="space-y-2">
+                  <div className="h-3 w-16 rounded bg-muted animate-pulse" />
+                  <div className="h-4 w-36 rounded bg-muted animate-pulse" />
+                </div>
+              </div>
+              <div className="space-y-3 p-5">
+                {card === 1 ? (
+                  <>
+                    <div className="h-36 rounded-xl bg-muted animate-pulse" />
+                    <div className="h-5 w-40 rounded bg-muted animate-pulse" />
+                    <div className="h-4 w-28 rounded bg-muted animate-pulse" />
+                    <div className="h-4 w-full rounded bg-muted animate-pulse" />
+                    <div className="h-12 rounded-xl bg-muted/60 border border-border animate-pulse" />
+                  </>
+                ) : (
+                  <>
+                    <div className="h-36 rounded-xl bg-muted animate-pulse" />
+                    <div className="h-5 w-44 rounded bg-muted animate-pulse" />
+                    <div className="h-4 w-52 rounded bg-muted animate-pulse" />
+                    <div className="h-16 rounded-xl bg-muted/60 border border-border animate-pulse" />
+                    <div className="h-12 rounded-xl bg-muted/60 border border-border animate-pulse" />
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </aside>
+
+        <div className="space-y-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
+          <div className="space-y-2">
+            <div className="h-6 w-40 rounded bg-muted animate-pulse" />
+            <div className="h-4 w-64 rounded bg-muted animate-pulse" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="space-y-2">
+                <div className="h-4 w-24 rounded bg-muted animate-pulse" />
+                <div className="h-11 rounded-lg bg-muted/70 animate-pulse" />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end border-t border-border pt-5">
+            <div className="h-12 w-44 rounded-xl bg-primary/20 animate-pulse" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function GalleryGridSkeleton() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

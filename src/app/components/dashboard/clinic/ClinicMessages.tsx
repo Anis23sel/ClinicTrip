@@ -10,19 +10,35 @@ import { MessagesPanelSkeleton } from "@/app/components/dashboard/DashboardSkele
 const supabase = createClient();
 
 type RequestStatus =
-  | "Request submitted"
-  | "Under review"
-  | "Confirmation required"
-  | "Case declined"
+  | "New Request"
+  | "Reviewing Case"
+  | "Awaiting Patient"
+  | "Declined"
   | "Confirmed";
 
 const requestStatusColors: Record<RequestStatus, string> = {
-  "Request submitted": "bg-blush-terracotta/60 text-deep-clay-brown",
-  "Under review": "bg-blush-terracotta/35 text-burnt-sienna",
-  "Confirmation required": "bg-blush-terracotta/60 text-deep-clay-brown",
-  "Case declined": "bg-accent text-muted-foreground",
+  "New Request": "bg-blush-terracotta/60 text-deep-clay-brown",
+  "Reviewing Case": "bg-blush-terracotta/35 text-burnt-sienna",
+  "Awaiting Patient": "bg-accent text-muted-foreground",
+  Declined: "bg-accent text-muted-foreground",
   Confirmed: "bg-primary text-primary-foreground",
 };
+
+function getRequestStatusPriority(status: RequestStatus) {
+  if (status === "Confirmed") return 0;
+  if (status === "Reviewing Case") return 1;
+  if (status === "Awaiting Patient") return 2;
+  if (status === "New Request") return 3;
+  return 4;
+}
+
+function sortRequestsByStatusAndActivity<T extends { status: RequestStatus; lastMessageAt: string }>(first: T, second: T) {
+  const statusDifference =
+    getRequestStatusPriority(first.status) -
+    getRequestStatusPriority(second.status);
+  if (statusDifference !== 0) return statusDifference;
+  return new Date(second.lastMessageAt).getTime() - new Date(first.lastMessageAt).getTime();
+}
 
 type PatientRequestItem = {
   id: string;
@@ -32,6 +48,7 @@ type PatientRequestItem = {
   startDate: string;
   endDate: string;
   price: number | null;
+  treatmentDays: number;
   status: RequestStatus;
   hasUnread: boolean;
   lastMessageAt: string;
@@ -103,7 +120,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
 
       const { data: reqs, error: reqError } = await supabase
         .from("Patient_request")
-        .select("id, id_patient, procedure, start_date, end_date, price, inquiry_completed, clinic_decision, patient_decision, cancelled_at, created_at")
+        .select("id, id_patient, procedure, start_date, end_date, final_start_date, final_end_date, price, treatment_days, inquiry_completed, clinic_decision, cancelled_at, created_at")
         .eq("id_clinic", clinicId);
 
       if (reqError || !reqs) {
@@ -157,14 +174,14 @@ const selectedRequestIdRef = useRef(selectedRequestId);
             }
 
             const status: RequestStatus = r.cancelled_at
-              ? "Case declined"
-              : r.clinic_decision && r.patient_decision
+              ? "Declined"
+              : r.clinic_decision && r.final_start_date && r.final_end_date
                 ? "Confirmed"
+                : r.final_start_date && r.final_end_date
+                  ? "Reviewing Case"
                 : r.clinic_decision
-                  ? "Confirmation required"
-                  : r.inquiry_completed
-                    ? "Under review"
-                    : "Request submitted";
+                  ? "Awaiting Patient"
+                  : "New Request";
 
             return {
               id: String(r.id),
@@ -174,6 +191,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               startDate: r.start_date || "Not specified",
               endDate: r.end_date || "Not specified",
               price: r.price !== null ? Number(r.price) : null,
+              treatmentDays: Number(r.treatment_days ?? 0),
               status,
               hasUnread: unreadRequestIds.has(r.id),
               lastMessageAt: latestTime,
@@ -181,7 +199,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
           })
         );
 
-        formattedReqs.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+        formattedReqs.sort(sortRequestsByStatusAndActivity);
 
         setRequests(formattedReqs);
 
@@ -263,7 +281,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
               }
               return r;
             });
-            updated.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+            updated.sort(sortRequestsByStatusAndActivity);
             return updated;
           });
         }
@@ -319,7 +337,7 @@ const selectedRequestIdRef = useRef(selectedRequestId);
             ? { ...r, lastMessageAt: nowIso, hasUnread: false } 
             : r
         );
-        updated.sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+        updated.sort(sortRequestsByStatusAndActivity);
         return updated;
       });
     }
@@ -492,6 +510,18 @@ const selectedRequestIdRef = useRef(selectedRequestId);
                   <p className="text-xs text-muted-foreground">Price Proposed</p>
                   <p className="font-medium text-primary">
                     {activeRequest.price !== null ? `$${activeRequest.price.toLocaleString()}` : "TBD"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Calendar size={16} className="text-primary mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-muted-foreground">Treatment Duration</p>
+                  <p className="font-medium text-primary">
+                    {activeRequest.treatmentDays > 0
+                      ? `${activeRequest.treatmentDays} day${activeRequest.treatmentDays === 1 ? "" : "s"}`
+                      : "TBD"}
                   </p>
                 </div>
               </div>

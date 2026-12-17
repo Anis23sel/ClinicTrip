@@ -8,7 +8,26 @@ export default function Footer() {
           
           {/* Brand Info */}
           <div className="space-y-3 md:col-span-1">
-            <Link href="/" className="inline-block">
+            <Link href="/" className="inline-flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-10 w-10 text-[#C8104E]"
+                aria-hidden="true"
+              >
+                {/* Upper heart */}
+                <path d="M4.2 12.6C2.8 10.6 3 7.6 5.2 5.8c2-1.6 4.9-1.2 6.8 1 1.9-2.2 4.8-2.6 6.8-1 2.2 1.8 2.4 4.8 1 6.8" />
+                {/* Lower V with subtle gaps */}
+                <path d="M6.4 15.2 12 20.5l5.6-5.3" />
+                {/* Center plus */}
+                <path d="M12 9.5v5" />
+                <path d="M9.5 12h5" />
+              </svg>
               <span className="text-2xl font-bold tracking-widest text-primary">CLINIC TRIP</span>
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed">

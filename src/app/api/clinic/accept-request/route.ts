@@ -93,6 +93,8 @@ export async function POST(request: Request) {
             clinic_decision,
             final_start_date,
             final_end_date,
+            price,
+            treatment_days,
             cancelled_at
           `
         )
@@ -119,38 +121,26 @@ export async function POST(request: Request) {
       );
     }
 
-    // --------------------------------------------------
-    // 5. Make sure final dates are set
-    // --------------------------------------------------
+    const reviewingFinalDates = Boolean(
+      patientRequest.final_start_date &&
+      patientRequest.final_end_date &&
+      !patientRequest.clinic_decision
+    );
 
-    if (
-      !patientRequest.final_start_date ||
-      !patientRequest.final_end_date
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "The final start and end dates must be set before accepting the request.",
-        },
-        { status: 400 }
-      );
-    }
+    if (!reviewingFinalDates) {
+      if (patientRequest.price === null || patientRequest.price === undefined) {
+        return NextResponse.json(
+          { error: "Set a treatment price before accepting the consultation." },
+          { status: 400 }
+        );
+      }
 
-    // --------------------------------------------------
-    // 7. Make sure final end date is not before start date
-    // --------------------------------------------------
-
-    if (
-      patientRequest.final_end_date <
-      patientRequest.final_start_date
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "The final end date cannot be before the final start date.",
-        },
-        { status: 400 }
-      );
+      if (patientRequest.treatment_days === null || patientRequest.treatment_days === undefined) {
+        return NextResponse.json(
+          { error: "Set the treatment duration before accepting the consultation." },
+          { status: 400 }
+        );
+      }
     }
 
     // --------------------------------------------------
@@ -179,7 +169,7 @@ export async function POST(request: Request) {
         .eq("id", requestId)
         .eq("id_clinic", clinic.id)
         .select(
-          "id, clinic_decision, patient_decision, final_start_date, final_end_date"
+          "id, clinic_decision, patient_decision"
         )
         .single();
 

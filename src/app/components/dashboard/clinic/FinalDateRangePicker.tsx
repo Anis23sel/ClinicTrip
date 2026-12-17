@@ -15,6 +15,7 @@ export default function FinalDateRangePicker({
   twoMonths = false,
   keepOpenAfterSelection = false,
   formatDisplayDates = false,
+  exactRangeDays = 0,
 }: {
   startDate: string;
   endDate: string;
@@ -27,6 +28,7 @@ export default function FinalDateRangePicker({
   twoMonths?: boolean;
   keepOpenAfterSelection?: boolean;
   formatDisplayDates?: boolean;
+  exactRangeDays?: number;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -90,6 +92,15 @@ export default function FinalDateRangePicker({
       return;
     }
 
+    if (exactRangeDays > 0) {
+      const start = parseDate(dateString);
+      if (!start) return;
+      start.setDate(start.getDate() + exactRangeDays - 1);
+      onChange({ startDate: dateString, endDate: formatDate(start) });
+      if (!keepOpenAfterSelection) setOpen(false);
+      return;
+    }
+
     if (!startDate || endDate) {
       onChange({ startDate: dateString, endDate: "" });
       return;
@@ -98,6 +109,13 @@ export default function FinalDateRangePicker({
     if (dateString < startDate) {
       onChange({ startDate: dateString, endDate: "" });
       return;
+    }
+
+    if (exactRangeDays > 0) {
+      const requiredEnd = parseDate(startDate);
+      if (!requiredEnd) return;
+      requiredEnd.setDate(requiredEnd.getDate() + exactRangeDays - 1);
+      if (dateString !== formatDate(requiredEnd)) return;
     }
 
     onChange({ startDate, endDate: dateString });
@@ -190,9 +208,9 @@ export default function FinalDateRangePicker({
 
       {!inline && open && (
         <div className={twoMonths
-          ? "absolute left-0 top-full z-30 mt-1 w-[min(680px,calc(100vw-2rem))] rounded-xl border border-border bg-card p-4 shadow-xl"
-          : "absolute left-0 top-full z-30 mt-1 w-[320px] rounded-xl border border-border bg-card p-4 shadow-xl"}>
-          <p className="mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          ? "absolute left-0 top-full z-[100] mt-2 w-[min(680px,calc(100vw-2rem))] rounded-xl border border-border bg-card p-4 shadow-2xl"
+          : "absolute left-0 top-full z-[100] mt-2 w-[320px] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-card p-4 shadow-2xl"}>
+          <p className="mb-4 text-sm font-medium text-foreground">
             {title}
           </p>
           {twoMonths ? (

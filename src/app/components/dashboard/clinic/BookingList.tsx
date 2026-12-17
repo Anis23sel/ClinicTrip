@@ -8,10 +8,14 @@ export default function BookingList({
   onManage: (booking: Booking) => void;
 }) {
   const sortedBookings = [...bookings].sort((a, b) => {
-    if (a.clinicDecision !== b.clinicDecision) {
-      return a.clinicDecision ? 1 : -1;
-    }
-    return 0;
+    const getPriority = (booking: typeof a) => {
+      if (booking.cancelledAt) return 5;
+      if (booking.clinicDecision && booking.finalStartDate && booking.finalEndDate) return 0;
+      if (booking.finalStartDate && booking.finalEndDate) return 1;
+      if (booking.clinicDecision) return 2;
+      return 3;
+    };
+    return getPriority(a) - getPriority(b);
   });
 
   return (
@@ -25,6 +29,8 @@ export default function BookingList({
                 <Status
                   clinicDecision={booking.clinicDecision}
                   cancelledAt={booking.cancelledAt}
+                  finalStartDate={booking.finalStartDate}
+                  finalEndDate={booking.finalEndDate}
                 />
               </div>
               <p className="mb-2 text-sm text-muted-foreground">
@@ -54,28 +60,54 @@ export default function BookingList({
 export function Status({
   clinicDecision,
   cancelledAt,
+  finalStartDate,
+  finalEndDate,
 }: {
   clinicDecision: boolean;
   cancelledAt?: string | null;
+  finalStartDate?: string | null;
+  finalEndDate?: string | null;
 }) {
   if (cancelledAt) {
     return (
       <div className="flex items-center gap-2 rounded-full bg-blush-terracotta/60 px-3 py-1 text-sm text-deep-clay-brown">
         <span aria-hidden="true">×</span>
-        <span>Cancelled</span>
+        <span>Declined</span>
       </div>
     );
   }
 
-  return clinicDecision ? (
-    <div className="flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
-      <span aria-hidden="true">&#10003;</span>
-      <span>Validated</span>
-    </div>
-  ) : (
+  if (clinicDecision && finalStartDate && finalEndDate) {
+    return (
+      <div className="flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-sm text-primary-foreground">
+        <span aria-hidden="true">&#10003;</span>
+        <span>Confirmed</span>
+      </div>
+    );
+  }
+
+  if (finalStartDate && finalEndDate) {
+    return (
+      <div className="flex items-center gap-2 rounded-full bg-blush-terracotta/35 px-3 py-1 text-sm text-burnt-sienna">
+        <span aria-hidden="true">&#9679;</span>
+        <span>Reviewing Case</span>
+      </div>
+    );
+  }
+
+  if (clinicDecision) {
+    return (
+      <div className="flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm text-muted-foreground">
+        <span aria-hidden="true">&#9679;</span>
+        <span>Awaiting Patient</span>
+      </div>
+    );
+  }
+
+  return (
     <div className="flex items-center gap-2 rounded-full bg-accent px-3 py-1 text-sm text-muted-foreground">
       <span aria-hidden="true">&#9679;</span>
-      <span>Pending</span>
+      <span>New Request</span>
     </div>
   );
 }

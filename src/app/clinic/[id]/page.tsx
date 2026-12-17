@@ -955,7 +955,7 @@ export default function ClinicPage() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex-1 py-4 px-6 border-b-2 transition-colors capitalize font-semibold text-sm ${
+                    className={`flex-1 py-4 px-6 border-b-2 transition-colors capitalize font-semibold text-base ${
                       activeTab === tab.id
                         ? "border-primary text-primary bg-soft-clay"
                         : "border-transparent text-muted-foreground hover:text-foreground hover:bg-accent/50"

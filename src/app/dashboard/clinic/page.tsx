@@ -50,7 +50,6 @@ export type ClinicBookingRecord = {
   finalStartDate: string | null;
   finalEndDate: string | null;
   clinicDecision: boolean;
-  patientDecision: boolean;
   price: number | null;
 };
 
@@ -114,7 +113,7 @@ function ClinicDashboardContent() {
 
       const [{ data: procedureRows, error: procedureError }, { data: requestRows, error: requestError }, { data: medicalProcedureRows, error: procedureCatalogError }, { data: categoryRows, error: categoryError }, { data: domainRows, error: domainError }] = await Promise.all([
         supabase.from('clinic_procedures').select('id, procedure_id, starting_price, recovery_days').eq('clinic_id', clinicRow.id),
-        supabase.from('Patient_request').select('id, created_at, id_patient, id_clinic, procedure, start_date, end_date, final_start_date, final_end_date, clinic_decision, patient_decision, price').eq('id_clinic', clinicRow.id).order('created_at', { ascending: false }),
+        supabase.from('Patient_request').select('id, created_at, id_patient, id_clinic, procedure, start_date, end_date, final_start_date, final_end_date, clinic_decision, price').eq('id_clinic', clinicRow.id).order('created_at', { ascending: false }),
         supabase.from('medical_procedure').select('id, name, category_id').order('name'),
         supabase.from('medical_categories').select('id, domain_id'),
         supabase.from('medical_domains').select('id, name'),
@@ -164,7 +163,6 @@ function ClinicDashboardContent() {
         finalStartDate: request.final_start_date || null,
         finalEndDate: request.final_end_date || null,
         clinicDecision: request.clinic_decision ?? false,
-        patientDecision: request.patient_decision ?? false,
         price: request.price !== null && request.price !== undefined ? Number(request.price) : null,
       })));
     };
